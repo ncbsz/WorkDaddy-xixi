@@ -279,7 +279,7 @@ function syncSharedPersonaForSwitch(options) {
     sourceDir = personaDir(options.dataRoot, primaryUid);
     files = snapshot(sourceDir);
   }
-  if (!usableSource(files)) {
+  if (!files || !usableSource(files)) {
     sourceDir = sharedPersonaDir(options.backupRoot);
     files = snapshot(sourceDir);
     // Without any trustworthy shared copy the switch must still succeed: leave
