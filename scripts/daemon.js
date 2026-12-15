@@ -600,7 +600,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // SemVer 2.0.0：PATCH 只放修复；兼容新增功能用 MINOR（1.3.0 起按此执行）。
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 const DAEMON_VERSION = '1.6.4';
-const DAEMON_BUILD_ID = 'release-1.6.4-xixi-persona-primary';
+const DAEMON_BUILD_ID = 'release-1.6.4-xixi-persona-primary-r2';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.

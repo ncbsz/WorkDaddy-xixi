@@ -2570,6 +2570,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     "每个账号使用各自的个性化设置，已同步的内容会保留。": "Use separate personalization settings per account. Previously synced copies are kept.",
     "共享设置来源": "Shared settings source",
     "主账号（个性化设置来源）": "Primary account (personalization source)",
+    "请选择主账号": "Choose primary account",
+    "选择主账号后将切换为「所有账号共享」。": "Selecting a primary account switches to Share across accounts.",
     "保存后会将主账号的个性化设置套用到各账号。": "Saving copies the primary account's personalization settings to all accounts.",
     "所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号。": "All accounts use the primary account's personalization settings; only edits on the primary account sync to other accounts.",
     "切换主账号后，其他账号的个性化设置会在下次切换时被新主账号覆盖。": "After changing the primary account, other accounts are overwritten with the new primary's settings on their next switch.",
@@ -8360,12 +8362,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       function findSource(uid) {
         return info ? info.sources.find(function (source) { return source.uid === uid && source.available; }) : null;
       }
+      function defaultSource() {
+        if (!info) return '';
+        if (info.primaryUid) {
+          var primary = info.sources.find(function (source) { return source.uid === info.primaryUid; });
+          if (primary) return primary.uid;
+        }
+        var current = info.sources.find(function (source) { return source.available && source.uid === info.currentUid; });
+        if (current) return current.uid;
+        var first = info.sources.find(function (source) { return source.available; });
+        return first ? first.uid : '';
+      }
       function sync() {
         var shared = mode === 'shared';
         var enabled = !!(info && info.mode === 'shared');
+        if (shared && !select.value) select.value = defaultSource();
         var primaryChanged = shared && enabled && select.value !== String(info.primaryUid || '');
         sourceChange = !!(shared && (!enabled || primaryChanged));
-        section.querySelector('[data-persona-source]').hidden = !shared;
+        // 主账号选择器始终显示：独立模式下也可直接选主账号并自动切换为共享同步。
+        section.querySelector('[data-persona-source]').hidden = !info;
         if (sourceLabel) sourceLabel.textContent = wbsTranslateString('主账号（个性化设置来源）', WBS_LANGUAGE);
         section.querySelector('[data-persona-description]').textContent = shared
           ? (sourceChange
@@ -8375,9 +8390,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var sourceHint = section.querySelector('[data-persona-source-hint]');
         var anyAvailable = !!(info && info.sources.some(function (source) { return source.available; }));
         if (info && !anyAvailable) sourceHint.textContent = '请先在任一账号设置个性化。';
-        else if (shared && enabled && select.value === String(info.primaryUid || '') && !findSource(select.value)) {
+        else if (!shared) sourceHint.textContent = '选择主账号后将切换为「所有账号共享」。';
+        else if (enabled && select.value === String(info.primaryUid || '') && !findSource(select.value)) {
           sourceHint.textContent = '主账号的个性化设置尚未完成，请重新选择主账号。';
-        } else if (shared && primaryChanged && findSource(select.value)) {
+        } else if (primaryChanged && findSource(select.value)) {
           sourceHint.textContent = '切换主账号后，其他账号的个性化设置会在下次切换时被新主账号覆盖。';
         } else if (select.value === 'legacy') {
           sourceHint.textContent = '这是升级前所有账号共用的设置，将把当前账号设为主账号。';
@@ -8387,7 +8403,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         sourceHint.hidden = !sourceHint.textContent;
         applyI18n(section);
       }
-      section.addEventListener('change', function (event) { if (event.target.name === 'wbs-persona-mode') { mode = event.target.value; sync(); } });
+      section.addEventListener('change', function (event) {
+        if (event.target.name === 'wbs-persona-mode') { mode = event.target.value; sync(); }
+      });
+      select.addEventListener('change', function () {
+        // 在「各账号独立」下直接选择主账号 = 开启共享同步，并同步勾选单选框。
+        if (mode === 'independent' && select.value) {
+          mode = 'shared';
+          section.querySelectorAll('[name="wbs-persona-mode"]').forEach(function (radio) { radio.checked = radio.value === 'shared'; });
+        }
+        sync();
+      });
       var loaded = api('/api/persona/settings').then(function (result) {
         if (!alive || !mask.isConnected) return;
         info = result;
@@ -8395,6 +8421,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (!info.supported) { section.hidden = true; return; }
         mode = info.mode === 'shared' ? 'shared' : 'independent';
         section.querySelectorAll('[name="wbs-persona-mode"]').forEach(function (radio) { radio.disabled = false; radio.checked = radio.value === mode; });
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.disabled = true;
+        placeholder.textContent = wbsTranslateString('请选择主账号', WBS_LANGUAGE);
+        placeholder.setAttribute('data-wbs-i18n-skip', '');
+        select.appendChild(placeholder);
         info.sources.forEach(function (source) {
           var option = document.createElement('option'); option.value = source.uid;
           var name = source.uid === 'legacy' ? wbsTranslateString('升级前共用的设置', WBS_LANGUAGE) : accountDisplayName(source, state.mask);
@@ -8403,13 +8435,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           option.setAttribute('data-wbs-i18n-skip', '');
           select.appendChild(option);
         });
-        var initialSource = null;
-        if (info.mode === 'shared' && info.primaryUid) {
-          initialSource = info.sources.find(function (source) { return source.uid === info.primaryUid; });
-        }
-        if (!initialSource) initialSource = info.sources.find(function (source) { return source.available && source.uid === info.currentUid; }) || info.sources.find(function (source) { return source.available; });
-        select.value = initialSource ? initialSource.uid : '';
-        select.addEventListener('change', sync);
+        // 共享模式回显已保存的主账号；独立模式显示占位提示，直接选择账号即可切换到共享。
+        select.value = info.mode === 'shared' ? defaultSource() : '';
         section.querySelector('[data-persona-loading]').hidden = true;
         sync();
       }).catch(function (error) {
