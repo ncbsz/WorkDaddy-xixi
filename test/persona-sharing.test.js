@@ -235,6 +235,21 @@ test('invalid settings never replace a previously saved preference', t => {
   assert.throws(()=>p.writePersonaSettings(f.options.backupRoot,{mode:'shared',noticeDismissed:true,activeUid:'a',primaryUid:'../b'}),/设置无效/);
   assert.deepEqual(p.readPersonaSettings(f.options.backupRoot),{mode:'unset',noticeDismissed:true,activeUid:null,primaryUid:null});
 });
+test('completed accounts with BOOTSTRAP left and non-empty MEMORY are usable sources', t => {
+  const f=fixture(t);
+  // 新版 WorkBuddy 的已完成账号：仍有 BOOTSTRAP.md，workspace-state 没有 onboardingCompletedAt，
+  // 但 MEMORY.md 已有内容。
+  f.write('a','BOOTSTRAP.md','template onboarding');
+  f.write('a','MEMORY.md','persisted memory');
+  assert.equal(p.listPersonaSources(f.options).find(source=>source.uid==='a').available,true);
+  assert.equal(p.listPersonaSources(f.options).find(source=>source.uid==='b').available,true);
+  f.enable();
+  assert.equal(p.readPersonaSettings(f.options.backupRoot).primaryUid,'a');
+  // 仅有模板文件、没有任何完成迹象的账号仍视为未设置。
+  f.write('c','IDENTITY.md','template'); f.write('c','USER.md','template'); f.write('c','SOUL.md','template'); f.write('c','BOOTSTRAP.md','template');
+  f.options.accounts.push({uid:'c'});
+  assert.equal(p.listPersonaSources(f.options).find(source=>source.uid==='c').available,false);
+});
 test('source picker lists every account, explains unavailable accounts, and names the pre-upgrade settings', t => {
   const f=fixture(t);
   fs.rmSync(path.dirname(f.file('b','USER.md')),{recursive:true});

@@ -58,8 +58,10 @@ function fingerprint(files) { return crypto.createHash('sha256').update(JSON.str
 function nonempty(files, name) { return !!(files[name] && files[name].text.trim()); }
 function usableSource(files) {
   // A partial/template source must never suppress the official onboarding.
+  // 新版客户端可能保留 BOOTSTRAP.md 且不再写 onboardingCompletedAt；已有非空
+  // MEMORY.md 同样说明账号完成了初始化（与 inspectPersona 的 initialized 判定一致）。
   return ['IDENTITY.md', 'USER.md', 'SOUL.md'].every(name => nonempty(files, name)) &&
-    (!files['BOOTSTRAP.md'] || !!stateOf(files).onboardingCompletedAt);
+    (!files['BOOTSTRAP.md'] || !!stateOf(files).onboardingCompletedAt || nonempty(files, 'MEMORY.md'));
 }
 function scopedLayout(root) {
   root = resolveTrustedRoot(root);
