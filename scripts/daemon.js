@@ -598,8 +598,9 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.3：官方 WorkBuddy 5.12+/5.13+ 的 versions\<ver>\WorkBuddy-app.exe 启动器与
 //        进程匹配按安装根目录解析最新版本，避免升级后旧 target/进程名导致 CDP 起不来。
 // SemVer 2.0.0：PATCH 只放修复；兼容新增功能用 MINOR（1.3.0 起按此执行）。
-const DAEMON_VERSION = '1.6.3';
-const DAEMON_BUILD_ID = 'release-1.6.3-xixi-session-credits-realtime';
+// 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
+const DAEMON_VERSION = '1.6.4';
+const DAEMON_BUILD_ID = 'release-1.6.4-xixi-persona-primary';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.

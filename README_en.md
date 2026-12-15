@@ -13,7 +13,7 @@ CodeBuddy support targets its **Electron client window**; the chat composer runs
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork based on version 1.6.3, licensed under AGPL-3.0-or-later.
+> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.4), licensed under AGPL-3.0-or-later.
 
 > [!IMPORTANT]
 > **Maintenance scope**: This repository currently maintains only **WorkDaddy (WorkBuddy CN, `workbuddy-cn`, Windows)**. The maintainer does not develop or publish the remaining products (WorkDaddy AI, CodeDaddy CN, CodeDaddy, or other CLI / client variants); their historical code remains in the repository for reference only.
@@ -66,6 +66,7 @@ CodeBuddy support targets its **Electron client window**; the chat composer runs
 - **Sleep control:** keep the computer awake while AI tasks run, then allow normal sleep when they finish.
 - **Auto-continue:** automatically continue tasks interrupted by network fluctuations, timeouts, or similar failures.
 - **Quick phrases:** save common prompts in the panel and send them from the composer toolbar.
+- **Personalization sync (fixed primary account):** all accounts share the same personalization settings from the primary account; only edits on the primary account sync, and other accounts are overwritten (with automatic backups) when switching. Change the primary account anytime in Account settings → Sync personalization. Cloud memory in Manage Memory is not included.
 
 ---
 
