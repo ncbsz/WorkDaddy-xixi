@@ -15,6 +15,9 @@ CodeBuddy 支持范围为 **Electron 客户端窗口**；聊天输入区位于�
 > [!NOTE]
 > **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是基于 1.6.3 的独立维护版本，遵循 AGPL-3.0-or-later 许可。
 
+> [!IMPORTANT]
+> **维护范围**：本仓库目前只负责 **WorkDaddy（WorkBuddy 国内版，`workbuddy-cn`，Windows）** 的开发与更新，不进行其余软件（WorkDaddy AI、CodeDaddy CN、CodeDaddy 及其他 CLI / 客户端）的开发与发布；这些产品的历史代码仅保留在仓库中供参考。
+
 ---
 
 #### 它能做什么

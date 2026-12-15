@@ -15,6 +15,9 @@ CodeBuddy support targets its **Electron client window**; the chat composer runs
 > [!NOTE]
 > **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork based on version 1.6.3, licensed under AGPL-3.0-or-later.
 
+> [!IMPORTANT]
+> **Maintenance scope**: This repository currently maintains only **WorkDaddy (WorkBuddy CN, `workbuddy-cn`, Windows)**. The maintainer does not develop or publish the remaining products (WorkDaddy AI, CodeDaddy CN, CodeDaddy, or other CLI / client variants); their historical code remains in the repository for reference only.
+
 ---
 
 ## Clients and feature scope

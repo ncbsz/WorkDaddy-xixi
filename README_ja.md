@@ -15,6 +15,9 @@ CodeBuddy への対応は **Electron クライアントのウィンドウ** を�
 > [!NOTE]
 > **プロジェクトの出典**：WorkDaddy は [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) によって作成され、その後コミュニティリポジトリ [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) に引き継がれました。本リポジトリは 1.6.3 をベースにした独立メンテナンス版で、AGPL-3.0-or-later ライセンスに従います。
 
+> [!IMPORTANT]
+> **メンテナンス範囲**：本リポジトリは現在 **WorkDaddy（WorkBuddy 中国版、`workbuddy-cn`、Windows）** のみを開発・更新しています。メンテナーはその他のソフトウェア（WorkDaddy AI、CodeDaddy CN、CodeDaddy、およびその他の CLI / クライアント）の開発・配布は行いません。それらの過去のコードは参考用としてのみリポジトリに残しています。
+
 ---
 
 ## クライアントと機能の範囲
