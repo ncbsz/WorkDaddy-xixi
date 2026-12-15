@@ -2563,12 +2563,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     "不再提醒": "Don't remind me again",
     "了解同步个性化": "About personalization sync",
     "同步个性化设置": "Sync personalization settings",
-    "让所有账号使用同一份个性化设置，修改后随账号切换一起更新。原有设置会自动备份。不包含「管理记忆」中的云端记忆。": "Use the same personalization settings across accounts. Changes sync when switching accounts. Existing settings are backed up. Cloud memory in Manage Memory is not included.",
+    "让所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。不包含「管理记忆」中的云端记忆。": "Use the same personalization settings from the primary account across accounts. Only edits on the primary account sync to other accounts; other accounts are overwritten (with automatic backups) when switching. Cloud memory in Manage Memory is not included.",
     "各账号独立": "Separate per account",
     "所有账号共享": "Share across accounts",
     "所有账号使用同一份个性化设置。": "Use the same personalization settings across accounts.",
     "每个账号使用各自的个性化设置，已同步的内容会保留。": "Use separate personalization settings per account. Previously synced copies are kept.",
     "共享设置来源": "Shared settings source",
+    "主账号（个性化设置来源）": "Primary account (personalization source)",
+    "保存后会将主账号的个性化设置套用到各账号。": "Saving copies the primary account's personalization settings to all accounts.",
+    "所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号。": "All accounts use the primary account's personalization settings; only edits on the primary account sync to other accounts.",
+    "切换主账号后，其他账号的个性化设置会在下次切换时被新主账号覆盖。": "After changing the primary account, other accounts are overwritten with the new primary's settings on their next switch.",
+    "这是升级前所有账号共用的设置，将把当前账号设为主账号。": "These settings were shared before the upgrade; the current account becomes the primary account.",
+    "仅主账号的修改会同步到其他账号；其他账号的修改不会成为来源。": "Only edits on the primary account sync to other accounts; edits on other accounts are not used as the source.",
+    "主账号的个性化设置尚未完成，请重新选择主账号。": "The primary account's personalization is incomplete. Choose another primary account.",
     "升级前共用的设置": "Settings shared before the upgrade",
     "未设置": "Not set up",
     "这是升级前所有账号共用的设置。": "These settings were shared by all accounts before the upgrade.",
@@ -8309,7 +8316,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         hideStatusPopover(personaHelp);
       }
       function showPersonaHelp() {
-        showStatusPopover(personaHelp, '<div class="wbs-daily-popover-head"><strong>同步个性化设置</strong></div><div class="wbs-persona-help-copy">让所有账号使用同一份个性化设置，修改后随账号切换一起更新。原有设置会自动备份。不包含「管理记忆」中的云端记忆。</div>', 'persona', 'below');
+        showStatusPopover(personaHelp, '<div class="wbs-daily-popover-head"><strong>同步个性化设置</strong></div><div class="wbs-persona-help-copy">让所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。不包含「管理记忆」中的云端记忆。</div>', 'persona', 'below');
         personaHelp.setAttribute('aria-describedby', 'wbs-status-popover');
         personaHelp.setAttribute('aria-expanded', 'true');
       }
@@ -8345,20 +8352,38 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
     function setupPersonaSettings(mask) {
       var section = mask.querySelector('[data-persona-settings]');
-      var info = null, mode = 'independent', needsSource = false;
+      var info = null, mode = 'independent', sourceChange = false;
       var select = section.querySelector('select');
+      var sourceLabel = section.querySelector('[data-persona-source-label]');
       var save = mask.querySelector('[data-order-save]');
       save.disabled = true;
+      function findSource(uid) {
+        return info ? info.sources.find(function (source) { return source.uid === uid && source.available; }) : null;
+      }
       function sync() {
-        needsSource = !!info && mode === 'shared' && (info.mode !== 'shared' || info.activeUid !== info.currentUid);
-        section.querySelector('[data-persona-source]').hidden = !needsSource;
-        section.querySelector('[data-persona-description]').textContent = mode === 'shared'
-          ? '所有账号使用同一份个性化设置。'
+        var shared = mode === 'shared';
+        var enabled = !!(info && info.mode === 'shared');
+        var primaryChanged = shared && enabled && select.value !== String(info.primaryUid || '');
+        sourceChange = !!(shared && (!enabled || primaryChanged));
+        section.querySelector('[data-persona-source]').hidden = !shared;
+        if (sourceLabel) sourceLabel.textContent = wbsTranslateString('主账号（个性化设置来源）', WBS_LANGUAGE);
+        section.querySelector('[data-persona-description]').textContent = shared
+          ? (sourceChange
+            ? '保存后会将主账号的个性化设置套用到各账号。'
+            : '所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号。')
           : '每个账号使用各自的个性化设置，已同步的内容会保留。';
         var sourceHint = section.querySelector('[data-persona-source-hint]');
-        sourceHint.textContent = info && !info.sources.some(function (source) { return source.available; })
-          ? '请先在任一账号设置个性化。'
-          : select.value === 'legacy' ? '这是升级前所有账号共用的设置。' : '';
+        var anyAvailable = !!(info && info.sources.some(function (source) { return source.available; }));
+        if (info && !anyAvailable) sourceHint.textContent = '请先在任一账号设置个性化。';
+        else if (shared && enabled && select.value === String(info.primaryUid || '') && !findSource(select.value)) {
+          sourceHint.textContent = '主账号的个性化设置尚未完成，请重新选择主账号。';
+        } else if (shared && primaryChanged && findSource(select.value)) {
+          sourceHint.textContent = '切换主账号后，其他账号的个性化设置会在下次切换时被新主账号覆盖。';
+        } else if (select.value === 'legacy') {
+          sourceHint.textContent = '这是升级前所有账号共用的设置，将把当前账号设为主账号。';
+        } else if (shared && enabled) {
+          sourceHint.textContent = '仅主账号的修改会同步到其他账号；其他账号的修改不会成为来源。';
+        } else sourceHint.textContent = '';
         sourceHint.hidden = !sourceHint.textContent;
         applyI18n(section);
       }
@@ -8378,7 +8403,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           option.setAttribute('data-wbs-i18n-skip', '');
           select.appendChild(option);
         });
-        var initialSource = info.sources.find(function (source) { return source.available && source.uid === info.currentUid; }) || info.sources.find(function (source) { return source.available; });
+        var initialSource = null;
+        if (info.mode === 'shared' && info.primaryUid) {
+          initialSource = info.sources.find(function (source) { return source.uid === info.primaryUid; });
+        }
+        if (!initialSource) initialSource = info.sources.find(function (source) { return source.available && source.uid === info.currentUid; }) || info.sources.find(function (source) { return source.available; });
         select.value = initialSource ? initialSource.uid : '';
         select.addEventListener('change', sync);
         section.querySelector('[data-persona-loading]').hidden = true;
@@ -8392,13 +8421,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return function () {
         return loaded.then(function () {
           if (!info || !info.supported) return;
-          var source = needsSource && info.sources.find(function (item) { return item.uid === select.value && item.available; });
-          if (needsSource && !source) throw new Error('请选择已完成设置的账号');
-          if (info.mode === mode && !needsSource) return;
+          if (mode === 'independent') {
+            if (info.mode === 'independent') return;
+            return api('/api/persona/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'independent', currentUid: info.currentUid })
+            }).then(function (result) {
+              info.mode = result.mode; info.activeUid = result.activeUid; info.primaryUid = result.primaryUid || null;
+              refreshPersonaNotice();
+            });
+          }
+          var source = findSource(select.value);
+          if (sourceChange && !source) throw new Error('请选择已完成设置的账号');
+          if (!sourceChange) return;
           return api('/api/persona/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode: mode, currentUid: info.currentUid, sourceUid: source ? source.uid : undefined, revision: source ? source.revision : undefined })
+            body: JSON.stringify({ mode: 'shared', currentUid: info.currentUid, sourceUid: source.uid, revision: source.revision })
           }).then(function (result) {
-            info.mode = result.mode; info.activeUid = result.activeUid;
+            info.mode = result.mode; info.activeUid = result.activeUid; info.primaryUid = result.primaryUid || null;
             refreshPersonaNotice();
             if (result.reloadRequired) toast('设置已保存，刷新 WorkBuddy 后生效', false, root);
           });
@@ -8495,7 +8533,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<section data-persona-settings><div class="wbs-account-settings-section">同步个性化</div>' +
         '<div class="wbs-account-order-modes"><label><input type="radio" name="wbs-persona-mode" value="independent" disabled>各账号独立</label><label><input type="radio" name="wbs-persona-mode" value="shared" disabled>所有账号共享</label></div>' +
         '<div class="wbs-persona-description" data-persona-loading role="status">加载中…</div><div class="wbs-persona-description" data-persona-description></div>' +
-        '<div data-persona-source hidden><label class="wbs-persona-source-label"><select aria-label="共享设置来源"></select></label>' +
+        '<div data-persona-source hidden><label class="wbs-persona-source-label"><span data-persona-source-label>主账号（个性化设置来源）</span><select aria-label="主账号（个性化设置来源）"></select></label>' +
         '<div class="wbs-persona-description" data-persona-source-hint hidden></div></div></section>' +
         '<div class="wbs-account-settings-section">排序方式</div>' +
         '<div class="wbs-account-order-modes"><label><input type="radio" name="wbs-account-order" value="expiry">按积分临近时间</label>' +

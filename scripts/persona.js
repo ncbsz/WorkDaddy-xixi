@@ -125,9 +125,15 @@ function personaSettingsFile(backupRoot) {
   return file;
 }
 function normalizePersonaSettings(value) {
-  if (!value || !PERSONA_MODES.includes(value.mode) || typeof value.noticeDismissed !== 'boolean' ||
-      (value.mode === 'shared' && !validUid(value.activeUid))) throw new Error('个性化设置无效');
-  return { mode: value.mode, noticeDismissed: value.noticeDismissed, activeUid: value.mode === 'shared' ? value.activeUid : null };
+  if (!value || !PERSONA_MODES.includes(value.mode) || typeof value.noticeDismissed !== 'boolean') throw new Error('个性化设置无效');
+  if (value.mode !== 'shared') {
+    return { mode: value.mode, noticeDismissed: value.noticeDismissed, activeUid: null, primaryUid: null };
+  }
+  if (!validUid(value.activeUid)) throw new Error('个性化设置无效');
+  // 1.6.3 及以前的设置没有 primaryUid：沿用 activeUid 作为初始主账号，等用户在面板重新选择。
+  const primaryUid = value.primaryUid === undefined || value.primaryUid === null ? value.activeUid : value.primaryUid;
+  if (!validUid(primaryUid)) throw new Error('个性化设置无效');
+  return { mode: 'shared', noticeDismissed: value.noticeDismissed, activeUid: value.activeUid, primaryUid };
 }
 function readPersonaSettings(backupRoot) {
   try {
@@ -238,10 +244,11 @@ function configurePersona(options) {
   const settings = readPersonaSettings(options.backupRoot);
   if (options.mode === 'shared' && scopedAccount(options.accounts, options.currentUid)) throw new Error('企业身份的个性化目录尚未确认，暂不支持共享个性化');
   if (!['shared', 'independent'].includes(options.mode)) throw new Error('个性化模式无效');
-  if (options.mode === 'independent' || (settings.mode === 'shared' && options.mode === 'shared' && !options.sourceUid)) {
-    return { settings: writePersonaSettings(options.backupRoot, { ...settings, mode: options.mode, noticeDismissed: true,
-      activeUid: options.mode === 'shared' ? settings.activeUid : null }), changed: false };
+  if (options.mode === 'independent') {
+    return { settings: writePersonaSettings(options.backupRoot, { mode: 'independent', noticeDismissed: true, activeUid: null, primaryUid: null }), changed: false };
   }
+  // 已开启共享且未更换主账号：保持现有主账号与基准副本不变。
+  if (settings.mode === 'shared' && !options.sourceUid) return { settings, changed: false };
   if (!options.accounts.some(a => String(a.uid) === options.currentUid)) throw new Error('当前账号不存在');
   if (!scopedLayout(options.dataRoot)) throw new Error('当前版本尚未启用独立个性化目录，无需开启共享');
   const source = listPersonaSources(options).find(a => a.uid === options.sourceUid && a.available);
@@ -250,7 +257,9 @@ function configurePersona(options) {
   const sourceDir = source.uid === 'legacy' ? resolveTrustedRoot(options.dataRoot) : personaDir(options.dataRoot, source.uid);
   const files = snapshot(sourceDir);
   if (fingerprint(files) !== options.revision) throw new Error('来源个性化设置已变化，请重新选择');
-  const next = { mode: 'shared', noticeDismissed: true, activeUid: options.currentUid };
+  // 主账号用于固定个性化来源；旧版共用设置没有对应账号，以当前账号作为主账号。
+  const primaryUid = source.uid === 'legacy' ? String(options.currentUid) : String(source.uid);
+  const next = { mode: 'shared', noticeDismissed: true, activeUid: String(options.currentUid), primaryUid };
   const result = applySharedPersona({ ...options, sourceDir, targetUid: options.currentUid }, files, next);
   return { settings: next, changed: result.changed };
 }
@@ -261,24 +270,15 @@ function syncSharedPersonaForSwitch(options) {
   // Enterprise identities never own a directory WorkDaddy may project into.
   if (scopedAccount(options.accounts, targetUid)) return { skipped: true };
   if (!options.accounts.some(a => String(a.uid) === targetUid)) throw new Error('目标账号不存在');
-  const trackedUid = String(settings.activeUid || '');
-  // The login page has no auth uid. Resume from the last shared projection so
-  // edits made before logout survive, without adopting another logged-in user.
-  const sourceUid = String(options.sourceUid || trackedUid || '');
-  // The tracked projection may only be captured while the account it belongs to
-  // is actually signed in. An enterprise hop (those accounts never hold a
-  // shared projection) or a login performed outside WorkDaddy's switch path
-  // leaves activeUid on an older projection; earlier code aborted every later
-  // personal switch, so resume from the tracked projection instead.
-  if (sourceUid && sourceUid === trackedUid && !scopedAccount(options.accounts, sourceUid)) {
-    if (sourceUid === targetUid) return { skipped: true };
-    const sourceDir = personaDir(options.dataRoot, sourceUid);
-    return applySharedPersona({ ...options, sourceDir }, snapshot(sourceDir), { ...settings, activeUid: targetUid });
+  const primaryUid = String(settings.primaryUid || settings.activeUid || '');
+  // 固定主账号为唯一来源：其他账号上的修改不作为同步来源，只读取主账号目录。
+  // 主账号是企业身份、已被删除或文件尚未完成时，退回最近一次共享基准副本，避免阻断切换。
+  let sourceDir = '';
+  let files = null;
+  if (primaryUid && validUid(primaryUid) && options.accounts.some(a => String(a.uid) === primaryUid) && !scopedAccount(options.accounts, primaryUid)) {
+    sourceDir = personaDir(options.dataRoot, primaryUid);
+    files = snapshot(sourceDir);
   }
-  const resumeUid = scopedAccount(options.accounts, trackedUid) ? '' : trackedUid;
-  if (resumeUid === targetUid) return { skipped: true };
-  let sourceDir = resumeUid ? personaDir(options.dataRoot, resumeUid) : sharedPersonaDir(options.backupRoot);
-  let files = snapshot(sourceDir);
   if (!usableSource(files)) {
     sourceDir = sharedPersonaDir(options.backupRoot);
     files = snapshot(sourceDir);
@@ -286,7 +286,8 @@ function syncSharedPersonaForSwitch(options) {
     // the target projection untouched until a source is selected again.
     if (!usableSource(files)) return { skipped: true, reason: 'source-changed' };
   }
-  return { ...applySharedPersona({ ...options, sourceDir }, files, { ...settings, activeUid: targetUid }), resumed: true };
+  const next = { ...settings, activeUid: targetUid, primaryUid: primaryUid || settings.primaryUid };
+  return applySharedPersona({ ...options, sourceDir }, files, next);
 }
 function copyPersona(options) {
   if (options.confirmed !== true) throw new Error('请先确认复制个性化设置');

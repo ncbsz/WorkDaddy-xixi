@@ -83,6 +83,7 @@ for (const profile of ['workbuddy-cn','workbuddy-ai']) test('shared settings per
   const source=before.body.sources.find(s=>s.available);
   const saved=await h.run({method:'POST',url:'/api/persona/settings',body:{mode:'shared',currentUid:'b',sourceUid:source.uid,revision:source.revision}});
   assert.equal(saved.status,200); assert.equal(saved.body.mode,'shared'); assert.equal(saved.body.reloaded,true);
+  assert.equal(saved.body.primaryUid,'b', '旧版共用设置没有账号，以当前账号作为主账号');
   assert.equal(h.locked(),false);
   assert.equal((await h.run({method:'POST',url:'/api/persona-copy',body:{uid:'a',confirmed:true}})).status,400);
   assert.equal((await h.run({method:'POST',url:'/api/persona/settings',body:{mode:'independent',currentUid:'b'}})).body.mode,'independent');
@@ -100,10 +101,14 @@ test('shared switching protects authentication until projection succeeds and und
   await assert.rejects(context.switchAccountForProfile('a'),/auth failed/);
   assert.equal(fs.existsSync(path.join(h.dataRoot,'user-a-personal')),false);
   assert.equal(persona.readPersonaSettings(options.backupRoot).activeUid,'b');
-  let switched=false; context.switchTo=()=>{switched=true;};
+  let switchedUid=''; context.switchTo=async (_dataDir, uid)=>{switchedUid=uid; return {uid};};
+  // 主账号目录缺少文件时退回共享基准副本继续投影，不阻断切换，也不改写主账号身份。
   fs.unlinkSync(path.join(h.dataRoot,'user-b-personal/USER.md'));
-  await assert.rejects(context.switchAccountForProfile('a'),/尚未完成/);
-  assert.equal(switched,false);
+  const fallbackSwitch=await context.switchAccountForProfile('a');
+  assert.equal(switchedUid,'a');
+  assert.equal(fallbackSwitch.uid,'a');
+  assert.equal(persona.readPersonaSettings(options.backupRoot).primaryUid,'b');
+  assert.equal(fs.readFileSync(path.join(h.dataRoot,'user-a-personal/USER.md'),'utf8'),'fixture USER.md');
 });
 
 for (const profile of ['workbuddy-cn', 'workbuddy-ai']) {

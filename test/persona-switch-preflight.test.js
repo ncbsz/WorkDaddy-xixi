@@ -12,6 +12,11 @@ test('sharing is configured inside account settings without a per-switch prompt'
   assert.match(inject, /data-persona-settings/);
   assert.match(inject, /data-act="persona-dismiss"/);
   assert.match(inject, /refreshPersonaNotice\(\);/);
+  // 主账号选择器在共享模式下始终可见并回显当前 primaryUid，可随时更换主账号。
+  assert.match(inject, /data-persona-source-label>主账号（个性化设置来源）<\/span>/);
+  assert.match(inject, /if \(info\.mode === 'shared' && info\.primaryUid\) \{/);
+  assert.match(inject, /select\.value !== String\(info\.primaryUid \|\| ''\)/);
+  assert.match(inject, /all accounts use the primary account/i);
 });
 test('switch goes straight to the authenticated API; persona sync belongs to the daemon', async () => {
   const requests = [];

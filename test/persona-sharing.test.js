@@ -31,7 +31,7 @@ test('scoped enterprise identities never project backup ids into official person
 test('dismissal persists without selecting a mode and can later enable sharing', t => {
   const f=fixture(t);
   p.dismissPersonaNotice(f.options.backupRoot);
-  assert.deepEqual(p.readPersonaSettings(f.options.backupRoot),{mode:'unset',noticeDismissed:true,activeUid:null});
+  assert.deepEqual(p.readPersonaSettings(f.options.backupRoot),{mode:'unset',noticeDismissed:true,activeUid:null,primaryUid:null});
   f.enable();
   assert.equal(p.readPersonaSettings(f.options.backupRoot).mode,'shared');
 });
@@ -87,17 +87,63 @@ test('a redirected client root supports sharing, switching and rollback but reje
   assert.throws(() => p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'a', targetUid: 'b' }), /符号链接/);
   assert.deepEqual(fs.readdirSync(outside), []);
 });
-test('shared A edits reach B; B edits and optional memory deletion reach A, preserving state', t => {
+test('primary account edits reach other accounts; non-primary edits are not a source and are backed up before overwrite', t => {
   const f=fixture(t); f.enable();
   f.write('a','MEMORY.md','new A memory');
-  p.syncSharedPersonaForSwitch({...f.options,sourceUid:'a',targetUid:'b'});
+  p.syncSharedPersonaForSwitch({...f.options,targetUid:'b'});
   assert.equal(fs.readFileSync(f.file('b','MEMORY.md'),'utf8'),'new A memory');
   assert.equal(JSON.parse(fs.readFileSync(f.file('b','workspace-state.json'))).custom,42);
+  // 非主账号 B 上的修改不会成为同步来源；切回主账号 A 时不改变 A 与共享基准。
   f.write('b','USER.md','edited B'); fs.unlinkSync(f.file('b','MEMORY.md'));
+  p.syncSharedPersonaForSwitch({...f.options,targetUid:'a'});
+  assert.equal(fs.readFileSync(f.file('a','USER.md'),'utf8'),'aUSER.md');
+  assert.equal(fs.readFileSync(path.join(p.sharedPersonaDir(f.options.backupRoot),'USER.md'),'utf8'),'aUSER.md');
+  assert.equal(p.readPersonaSettings(f.options.backupRoot).primaryUid,'a');
+  // 再次切到 B 时用主账号 A 覆盖 B，并保留 B 被覆盖前的备份。
+  p.syncSharedPersonaForSwitch({...f.options,targetUid:'b'});
+  assert.equal(fs.readFileSync(f.file('b','USER.md'),'utf8'),'aUSER.md');
+  assert.equal(fs.readFileSync(f.file('b','MEMORY.md'),'utf8'),'new A memory');
+  const backupRoot=path.join(f.options.backupRoot,'persona','backups','b');
+  const backups=fs.readdirSync(backupRoot);
+  assert.ok(backups.some(name=>fs.readFileSync(path.join(backupRoot,name,'USER.md'),'utf8')==='edited B'));
+});
+test('primary edits are captured when switching to the primary account and reach every other account', t => {
+  const f=fixture(t); f.enable();
+  f.write('a','USER.md','primary edit');
   p.syncSharedPersonaForSwitch({...f.options,sourceUid:'b',targetUid:'a'});
-  assert.equal(fs.readFileSync(f.file('a','USER.md'),'utf8'),'edited B');
-  assert.equal(fs.existsSync(f.file('a','MEMORY.md')),false);
-  assert.equal(fs.readFileSync(path.join(p.sharedPersonaDir(f.options.backupRoot),'USER.md'),'utf8'),'edited B');
+  assert.equal(fs.readFileSync(path.join(p.sharedPersonaDir(f.options.backupRoot),'USER.md'),'utf8'),'primary edit');
+  p.syncSharedPersonaForSwitch({...f.options,sourceUid:'a',targetUid:'b'});
+  assert.equal(fs.readFileSync(f.file('b','USER.md'),'utf8'),'primary edit');
+});
+test('changing the primary account persists primaryUid and later syncs from the new primary', t => {
+  const f=fixture(t); f.enable();
+  const sourceB=p.listPersonaSources(f.options).find(source=>source.uid==='b');
+  const changed=p.configurePersona({...f.options,currentUid:'a',mode:'shared',sourceUid:'b',revision:sourceB.revision});
+  assert.equal(changed.settings.primaryUid,'b');
+  assert.equal(changed.settings.activeUid,'a');
+  assert.equal(p.readPersonaSettings(f.options.backupRoot).primaryUid,'b');
+  assert.equal(fs.readFileSync(f.file('a','USER.md'),'utf8'),'bUSER.md');
+  // B 成为主账号后，A 的修改不再作为来源，切到 A 会从 B 重新投影。
+  f.write('a','USER.md','A stale edit');
+  f.write('b','USER.md','B main edit');
+  p.syncSharedPersonaForSwitch({...f.options,sourceUid:'a',targetUid:'a'});
+  assert.equal(fs.readFileSync(f.file('a','USER.md'),'utf8'),'B main edit');
+  assert.equal(p.readPersonaSettings(f.options.backupRoot).primaryUid,'b');
+});
+test('legacy shared settings make the current account the primary and old settings inherit activeUid', t => {
+  const f=fixture(t);
+  for(const name of ['IDENTITY.md','USER.md','SOUL.md']) fs.writeFileSync(path.join(f.options.dataRoot,name),'legacy '+name);
+  const legacy=p.listPersonaSources(f.options).find(source=>source.uid==='legacy');
+  const changed=p.configurePersona({...f.options,currentUid:'a',mode:'shared',sourceUid:'legacy',revision:legacy.revision});
+  assert.equal(changed.settings.primaryUid,'a');
+  assert.equal(fs.readFileSync(path.join(p.sharedPersonaDir(f.options.backupRoot),'USER.md'),'utf8'),'legacy USER.md');
+  // 1.6.3 及以前只写了 activeUid，没有 primaryUid。
+  const file=p.personaSettingsFile(f.options.backupRoot);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,JSON.stringify({mode:'shared',noticeDismissed:true,activeUid:'b'}));
+  const migrated=p.readPersonaSettings(f.options.backupRoot);
+  assert.equal(migrated.primaryUid,'b');
+  assert.equal(migrated.activeUid,'b');
 });
 test('independent mode leaves other account untouched; re-enabling asks for a fresh source', t => {
   const f=fixture(t); f.enable(); p.configurePersona({...f.options,mode:'independent'});
@@ -112,15 +158,16 @@ test('stale selection, unknown account and symlinks fail before replacement; out
   assert.throws(()=>p.configurePersona({...f.options,mode:'shared',sourceUid:'a',revision}),/变化/);
   assert.throws(()=>p.configurePersona({...f.options,mode:'shared',sourceUid:'unknown'}),/来源/);
   f.enable();
-  // A login performed outside WorkDaddy leaves activeUid on the last projection;
-  // returning to that account is a no-op and must not block the switch.
-  assert.equal(p.syncSharedPersonaForSwitch({...f.options,sourceUid:'b',targetUid:'a'}).skipped,true);
+  // 切回主账号自身：仍以主账号目录为来源，不因当前登录账号变化而阻塞，
+  // 并使共享基准与主账号保持一致。
+  const primarySwitch=p.syncSharedPersonaForSwitch({...f.options,sourceUid:'b',targetUid:'a'});
+  assert.ok(primarySwitch && !primarySwitch.skipped);
   const before=fs.readFileSync(f.file('b','USER.md'),'utf8');
   fs.symlinkSync(f.file('a','USER.md'),f.file('b','MEMORY.md'));
   assert.throws(()=>p.syncSharedPersonaForSwitch({...f.options,sourceUid:'a',targetUid:'b'}),/符号链接/);
   assert.equal(fs.readFileSync(f.file('b','USER.md'),'utf8'),before);
 });
-test('enterprise hops and outside logins resume the tracked projection instead of blocking personal switches', t => {
+test('enterprise hops and outside logins always sync from the fixed primary account', t => {
   const f=fixture(t);
   const enterpriseUid=require('../scripts/account-identity').accountIdentity({uid:'a',enterpriseId:'company'});
   f.options.accounts.push({uid:enterpriseUid,rawUid:'a',type:'enterprise',enterpriseId:'company'},{uid:'c'});
@@ -185,7 +232,8 @@ test('edits arriving during backup abort sharing before canonical or destination
 test('invalid settings never replace a previously saved preference', t => {
   const f=fixture(t); p.dismissPersonaNotice(f.options.backupRoot);
   assert.throws(()=>p.writePersonaSettings(f.options.backupRoot,{mode:'shared',noticeDismissed:true,activeUid:'../a'}),/设置无效/);
-  assert.deepEqual(p.readPersonaSettings(f.options.backupRoot),{mode:'unset',noticeDismissed:true,activeUid:null});
+  assert.throws(()=>p.writePersonaSettings(f.options.backupRoot,{mode:'shared',noticeDismissed:true,activeUid:'a',primaryUid:'../b'}),/设置无效/);
+  assert.deepEqual(p.readPersonaSettings(f.options.backupRoot),{mode:'unset',noticeDismissed:true,activeUid:null,primaryUid:null});
 });
 test('source picker lists every account, explains unavailable accounts, and names the pre-upgrade settings', t => {
   const f=fixture(t);
