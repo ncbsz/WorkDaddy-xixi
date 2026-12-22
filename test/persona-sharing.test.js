@@ -265,3 +265,103 @@ test('source picker lists every account, explains unavailable accounts, and name
   assert.throws(()=>p.configurePersona({...f.options,mode:'shared',sourceUid:'b',revision:sources[0].revision}),/来源/);
   assert.equal(JSON.stringify(sources).includes('before upgrade'),false);
 });
+
+function writeMemoryProfile(f, uid, block, version = 0, updatedAt = '2026-10-31T11:58:38+08:00') {
+  const file = p.memoryProfileFile(f.options.dataRoot, uid);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const raw = `# User Memory Profile\n> Last updated: ${updatedAt}\n> Version: ${version}\n\n## Memory Block\n\n${block}\n\n---\n\n<!-- RAW_JSON_START\n${JSON.stringify({ uid, memoryBlock: block, version, updatedAt }, null, 2)}\nRAW_JSON_END -->\n`;
+  fs.writeFileSync(file, raw);
+  return file;
+}
+
+test('shared persona sync copies the primary long-term memory profile to other accounts with uid rewritten', t => {
+  const f = fixture(t);
+  const aFile = writeMemoryProfile(f, 'a', '**工作背景**\nA long-term memory', 11, '2026-10-31T11:58:38+08:00');
+  const aRaw = fs.readFileSync(aFile, 'utf8');
+  const bFile = writeMemoryProfile(f, 'b', 'B old memory', 2, '2026-09-01T00:00:00Z');
+  assert.equal(p.renderMemoryProfile(p.parseMemoryProfile(aRaw, 'a'), 'a'), aRaw, '主账号记忆档案应可原样往返');
+  f.enable();
+  // 选择主账号时只更新共享基准，不改写主账号自身的记忆档案。
+  assert.equal(fs.readFileSync(aFile, 'utf8'), aRaw);
+  assert.equal(fs.readFileSync(p.sharedMemoryProfileFile(f.options.backupRoot), 'utf8'), aRaw);
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'a', targetUid: 'b' });
+  const bParsed = p.parseMemoryProfile(fs.readFileSync(bFile, 'utf8'), 'b');
+  assert.equal(bParsed.data.uid, 'b');
+  assert.equal(bParsed.memoryBlock, '**工作背景**\nA long-term memory');
+  assert.equal(bParsed.version, 11);
+  assert.equal(bParsed.updatedAt, '2026-10-31T11:58:38+08:00');
+  const backupRoot = path.join(f.options.backupRoot, 'persona', 'backups', 'b-memory');
+  const backupTexts = fs.readdirSync(backupRoot).map(name => fs.readFileSync(path.join(backupRoot, name, 'b_memory.md'), 'utf8'));
+  assert.ok(backupTexts.some(text => text.includes('B old memory')));
+});
+
+test('non-primary memory edits are ignored while primary memory edits propagate to targets', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A v11', 11);
+  writeMemoryProfile(f, 'b', 'B base', 1);
+  f.enable();
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'a', targetUid: 'b' });
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b').memoryBlock, 'A v11');
+  // 非主账号 B 上的记忆修改（即使版本号更高）不作为来源；再次同步时被主账号覆盖并保留备份。
+  writeMemoryProfile(f, 'b', 'B edited', 99, '2026-12-01T00:00:00Z');
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'b', targetUid: 'a' });
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'a'), 'utf8'), 'a').memoryBlock, 'A v11');
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.sharedMemoryProfileFile(f.options.backupRoot), 'utf8'), '').memoryBlock, 'A v11');
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'b', targetUid: 'b' });
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b').memoryBlock, 'A v11');
+  // 主账号更新长期记忆后，下一次切号/同步会携带新内容与版本号。
+  writeMemoryProfile(f, 'a', 'A v12', 12, '2026-12-02T00:00:00+08:00');
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'b', targetUid: 'a' });
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.sharedMemoryProfileFile(f.options.backupRoot), 'utf8'), '').memoryBlock, 'A v12');
+  p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'b', targetUid: 'b' });
+  const bParsed = p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b');
+  assert.equal(bParsed.memoryBlock, 'A v12');
+  assert.equal(bParsed.version, 12);
+});
+
+test('changing the primary account copies its long-term memory to the current account and canonical snapshot', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A mem', 11);
+  writeMemoryProfile(f, 'b', 'B mem', 3);
+  f.enable();
+  const sourceB = p.listPersonaSources(f.options).find(source => source.uid === 'b');
+  const changed = p.configurePersona({ ...f.options, currentUid: 'a', mode: 'shared', sourceUid: 'b', revision: sourceB.revision });
+  assert.equal(changed.settings.primaryUid, 'b');
+  const aParsed = p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'a'), 'utf8'), 'a');
+  assert.equal(aParsed.memoryBlock, 'B mem');
+  assert.equal(aParsed.data.uid, 'a');
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b').memoryBlock, 'B mem');
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.sharedMemoryProfileFile(f.options.backupRoot), 'utf8'), '').memoryBlock, 'B mem');
+});
+
+test('cached primary memory profile is used when the primary memory file is unavailable', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A cached', 11);
+  f.options.accounts.push({ uid: 'c' });
+  f.enable();
+  p.syncSharedPersonaForSwitch({ ...f.options, targetUid: 'b' });
+  fs.rmSync(p.memoryProfileFile(f.options.dataRoot, 'a'), { force: true });
+  p.syncSharedPersonaForSwitch({ ...f.options, targetUid: 'c' });
+  const cParsed = p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'c'), 'utf8'), 'c');
+  assert.equal(cParsed.memoryBlock, 'A cached');
+  assert.equal(cParsed.data.uid, 'c');
+});
+
+test('memory write failure rolls back persona projection, settings and target memory', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A mem', 11);
+  const bMemory = writeMemoryProfile(f, 'b', 'B original', 1);
+  f.enable();
+  const beforeUser = fs.readFileSync(f.file('b', 'USER.md'), 'utf8');
+  const beforeMemory = fs.readFileSync(bMemory, 'utf8');
+  const replace = require('../scripts/atomic-file-write').replaceFileWithRetry;
+  assert.throws(() => p.syncSharedPersonaForSwitch({ ...f.options, sourceUid: 'a', targetUid: 'b',
+    replaceFile: (file, ...args) => {
+      if (String(file) === bMemory) throw new Error('memory disk failed');
+      return replace(file, ...args);
+    },
+  }), /memory disk failed/);
+  assert.equal(fs.readFileSync(f.file('b', 'USER.md'), 'utf8'), beforeUser);
+  assert.equal(fs.readFileSync(bMemory, 'utf8'), beforeMemory);
+  assert.equal(p.readPersonaSettings(f.options.backupRoot).activeUid, 'a');
+});

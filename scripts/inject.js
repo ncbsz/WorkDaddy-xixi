@@ -2563,7 +2563,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     "不再提醒": "Don't remind me again",
     "了解同步个性化": "About personalization sync",
     "同步个性化设置": "Sync personalization settings",
-    "让所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。不包含「管理记忆」中的云端记忆。": "Use the same personalization settings from the primary account across accounts. Only edits on the primary account sync to other accounts; other accounts are overwritten (with automatic backups) when switching. Cloud memory in Manage Memory is not included.",
+    "让所有账号使用主账号的同一份个性化设置与长期记忆档案（User Memory Profile）；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。": "Use the primary account's personalization settings and long-term memory profile (User Memory Profile) across all accounts. Only edits on the primary account sync to other accounts; other accounts are overwritten (with automatic backups) when switching.",
     "各账号独立": "Separate per account",
     "所有账号共享": "Share across accounts",
     "所有账号使用同一份个性化设置。": "Use the same personalization settings across accounts.",
@@ -2572,8 +2572,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     "主账号（个性化设置来源）": "Primary account (personalization source)",
     "请选择主账号": "Choose primary account",
     "选择主账号后将切换为「所有账号共享」。": "Selecting a primary account switches to Share across accounts.",
-    "保存后会将主账号的个性化设置套用到各账号。": "Saving copies the primary account's personalization settings to all accounts.",
-    "所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号。": "All accounts use the primary account's personalization settings; only edits on the primary account sync to other accounts.",
+    "保存后会将主账号的个性化设置与长期记忆套用到各账号。": "Saving copies the primary account's personalization settings and long-term memory to all accounts.",
+    "所有账号使用主账号的同一份个性化设置与长期记忆；仅主账号的修改会同步到其他账号。": "All accounts use the primary account's personalization settings and long-term memory; only edits on the primary account sync to other accounts.",
     "切换主账号后，其他账号的个性化设置会在下次切换时被新主账号覆盖。": "After changing the primary account, other accounts are overwritten with the new primary's settings on their next switch.",
     "这是升级前所有账号共用的设置，将把当前账号设为主账号。": "These settings were shared before the upgrade; the current account becomes the primary account.",
     "仅主账号的修改会同步到其他账号；其他账号的修改不会成为来源。": "Only edits on the primary account sync to other accounts; edits on other accounts are not used as the source.",
@@ -8318,7 +8318,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         hideStatusPopover(personaHelp);
       }
       function showPersonaHelp() {
-        showStatusPopover(personaHelp, '<div class="wbs-daily-popover-head"><strong>同步个性化设置</strong></div><div class="wbs-persona-help-copy">让所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。不包含「管理记忆」中的云端记忆。</div>', 'persona', 'below');
+        showStatusPopover(personaHelp, '<div class="wbs-daily-popover-head"><strong>同步个性化设置</strong></div><div class="wbs-persona-help-copy">让所有账号使用主账号的同一份个性化设置与长期记忆档案（User Memory Profile）；仅主账号的修改会同步到其他账号，切换时其他账号副本会被覆盖并自动备份。</div>', 'persona', 'below');
         personaHelp.setAttribute('aria-describedby', 'wbs-status-popover');
         personaHelp.setAttribute('aria-expanded', 'true');
       }
@@ -8384,8 +8384,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (sourceLabel) sourceLabel.textContent = wbsTranslateString('主账号（个性化设置来源）', WBS_LANGUAGE);
         section.querySelector('[data-persona-description]').textContent = shared
           ? (sourceChange
-            ? '保存后会将主账号的个性化设置套用到各账号。'
-            : '所有账号使用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号。')
+            ? '保存后会将主账号的个性化设置与长期记忆套用到各账号。'
+            : '所有账号使用主账号的同一份个性化设置与长期记忆；仅主账号的修改会同步到其他账号。')
           : '每个账号使用各自的个性化设置，已同步的内容会保留。';
         var sourceHint = section.querySelector('[data-persona-source-hint]');
         var anyAvailable = !!(info && info.sources.some(function (source) { return source.available; }));
@@ -8458,8 +8458,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             });
           }
           var source = findSource(select.value);
-          if (sourceChange && !source) throw new Error('请选择已完成设置的账号');
-          if (!sourceChange) return;
+          if (!source) {
+            if (sourceChange) throw new Error('请选择已完成设置的账号');
+            return;
+          }
+          // 共享模式下即使主账号未变化也提交一次，用于手动重新拉取主账号的个性化与长期记忆。
           return api('/api/persona/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ mode: 'shared', currentUid: info.currentUid, sourceUid: source.uid, revision: source.revision })
           }).then(function (result) {

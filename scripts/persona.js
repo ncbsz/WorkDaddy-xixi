@@ -10,6 +10,9 @@ const IDENTITY_FILES = ['IDENTITY.md', 'USER.md', 'SOUL.md', 'MEMORY.md'];
 const PERSONA_FILES = [...IDENTITY_FILES, 'workspace-state.json', 'BOOTSTRAP.md'];
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const PERSONA_MODES = ['unset', 'shared', 'independent'];
+const MEMORY_FILE_SUFFIX = '_memory.md';
+const SHARED_MEMORY_FILE = 'shared-memory.md';
+const MAX_MEMORY_PROFILE_SIZE = 4 * 1024 * 1024;
 
 function validUid(uid) { return typeof uid === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(uid); }
 // Enterprise persona directory naming is owned by WorkBuddy. Never project a
@@ -20,6 +23,142 @@ function scopedAccount(accounts = [], uid) {
 function personaDir(root, uid) {
   if (!validUid(uid)) throw new Error('账号格式无效');
   return path.join(resolveTrustedRoot(root), `user-${uid}-personal`);
+}
+// WorkBuddy 的长期记忆（设置 → 管理记忆 / User Memory Profile）按账号保存在
+// <dataRoot>/memory/<uid>_memory.md；不能随 persona 目录一起复制，需单独映射并改写 uid。
+function memoryProfileFile(root, uid) {
+  if (!validUid(uid)) throw new Error('账号格式无效');
+  const file = path.join(resolveTrustedRoot(root), 'memory', `${uid}${MEMORY_FILE_SUFFIX}`);
+  assertSafePath(file);
+  return file;
+}
+function sharedMemoryProfileFile(backupRoot) {
+  const file = path.join(resolveTrustedRoot(backupRoot), 'persona', SHARED_MEMORY_FILE);
+  assertSafePath(file);
+  return file;
+}
+function readTextSnapshot(file, label, maxSize) {
+  assertSafePath(file);
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile()) throw new Error(`${label}必须为普通文件`);
+    if (stat.size > maxSize) throw new Error(`${label}过大，未执行同步`);
+    return { text: fs.readFileSync(file, 'utf8'), mode: stat.mode & 0o777 };
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  }
+}
+function parseMemoryProfile(text, fallbackUid) {
+  if (typeof text !== 'string') return null;
+  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  let data = null;
+  const raw = clean.match(/<!--\s*RAW_JSON_START\s*\n([\s\S]*?)\nRAW_JSON_END\s*-->/);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw[1]);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && typeof parsed.memoryBlock === 'string') data = parsed;
+    } catch (_) { /* fall back to markdown fields */ }
+  }
+  const versionMatch = clean.match(/^>\s*Version:\s*(\d+)/m);
+  const updatedMatch = clean.match(/^>\s*Last updated:\s*(.+)$/m);
+  if (!data) {
+    const block = clean.match(/##\s*Memory Block\s*\n+([\s\S]*?)\n+\s*---/);
+    if (!block) return null;
+    data = { uid: String(fallbackUid || ''), memoryBlock: block[1].trim(),
+      version: versionMatch ? parseInt(versionMatch[1], 10) : 0,
+      updatedAt: updatedMatch ? updatedMatch[1].trim() : '' };
+  }
+  const version = Number(data.version !== undefined ? data.version : (versionMatch ? versionMatch[1] : 0));
+  const updatedAt = typeof data.updatedAt === 'string' && data.updatedAt ? data.updatedAt : (updatedMatch ? updatedMatch[1].trim() : '');
+  return { data, memoryBlock: String(data.memoryBlock || ''), version: Number.isFinite(version) && version >= 0 ? version : 0, updatedAt };
+}
+function renderMemoryProfile(profile, targetUid) {
+  if (!profile || typeof profile !== 'object') throw new Error('长期记忆档案无效');
+  const updatedAt = profile.updatedAt || new Date().toISOString();
+  const version = Number.isFinite(Number(profile.version)) && Number(profile.version) >= 0 ? Number(profile.version) : 0;
+  const data = { ...(profile.data || {}), uid: String(targetUid), memoryBlock: String(profile.memoryBlock || ''), version, updatedAt };
+  return `# User Memory Profile\n> Last updated: ${updatedAt}\n> Version: ${version}\n\n## Memory Block\n\n${data.memoryBlock}\n\n---\n\n<!-- RAW_JSON_START\n${JSON.stringify(data, null, 2)}\nRAW_JSON_END -->\n`;
+}
+function readAccountMemorySource(options, uid) {
+  if (!uid || !validUid(uid)) return null;
+  if (!options.accounts.some(a => String(a.uid) === String(uid)) || scopedAccount(options.accounts, uid)) return null;
+  const file = memoryProfileFile(options.dataRoot, uid);
+  const snap = readTextSnapshot(file, '长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+  if (!snap) return null;
+  const profile = parseMemoryProfile(snap.text, uid);
+  if (!profile) return null;
+  return { uid: String(uid), raw: snap.text, profile, fromAccount: true };
+}
+function readSwitchMemorySource(options, primaryUid) {
+  const accountSource = readAccountMemorySource(options, primaryUid);
+  if (accountSource) return accountSource;
+  try {
+    const snap = readTextSnapshot(sharedMemoryProfileFile(options.backupRoot), '共享长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+    if (!snap) return null;
+    const profile = parseMemoryProfile(snap.text, '');
+    if (!profile) return null;
+    return { raw: snap.text, profile, fromAccount: false };
+  } catch (_) { return null; }
+}
+// 固定主账号的长期记忆档案同步：目标账号副本整体替换为 Memory Block + RAW_JSON（uid 改写为目标账号），
+// 主账号自身不改写；同时保留一份共享基准快照，主账号档案暂不可用时用于回退。
+function applySharedMemoryProfile(options, memorySource) {
+  const { dataRoot, backupRoot, targetUid } = options;
+  const noop = { changed: false, rollback() {} };
+  if (!memorySource || !memorySource.profile) return noop;
+  const targetFile = memoryProfileFile(dataRoot, targetUid);
+  const before = readTextSnapshot(targetFile, '长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+  const sourceIsTarget = memorySource.fromAccount && String(memorySource.uid) === String(targetUid);
+  const targetText = sourceIsTarget && before ? before.text : renderMemoryProfile(memorySource.profile, targetUid);
+  const targetChanged = targetText !== (before ? before.text : null);
+  const canonicalFile = sharedMemoryProfileFile(backupRoot);
+  const canonicalBefore = readTextSnapshot(canonicalFile, '共享长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+  const canonicalText = memorySource.fromAccount ? memorySource.raw : null;
+  const canonicalChanged = canonicalText !== null && canonicalText !== (canonicalBefore ? canonicalBefore.text : null);
+  if (!targetChanged && !canonicalChanged) return noop;
+  if (targetChanged && before) {
+    backupPersonaDirectory(backupRoot, `${targetUid}-memory`, { [path.basename(targetFile)]: before });
+  }
+  if (canonicalChanged && canonicalBefore) {
+    backupPersonaDirectory(backupRoot, 'shared-memory', { [path.basename(canonicalFile)]: canonicalBefore });
+  }
+  // WorkBuddy 可能在备份期间写入（例如目标账号的云端记忆同步），检测到变化时中止。
+  if (targetChanged) {
+    const currentTarget = readTextSnapshot(targetFile, '长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+    if ((currentTarget ? currentTarget.text : null) !== (before ? before.text : null)) throw new Error('目标长期记忆档案已变化，请重试');
+  }
+  if (canonicalChanged) {
+    const currentCanonical = readTextSnapshot(canonicalFile, '共享长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
+    if ((currentCanonical ? currentCanonical.text : null) !== (canonicalBefore ? canonicalBefore.text : null)) throw new Error('共享长期记忆档案已变化，请重试');
+  }
+  let targetTouched = false;
+  let canonicalTouched = false;
+  function rollback() {
+    try {
+      if (targetTouched) {
+        if (before) replaceFileWithRetry(targetFile, before.text, before.mode || 0o600);
+        else fs.rmSync(targetFile, { force: true });
+      }
+      if (canonicalTouched) {
+        if (canonicalBefore) replaceFileWithRetry(canonicalFile, canonicalBefore.text, canonicalBefore.mode || 0o600);
+        else fs.rmSync(canonicalFile, { force: true });
+      }
+    } catch (_) { throw new Error('长期记忆同步失败且回滚未完成，请从 WorkDaddy 的 persona 备份目录恢复'); }
+  }
+  try {
+    if (targetChanged) {
+      fs.mkdirSync(path.dirname(targetFile), { recursive: true, mode: 0o700 });
+      targetTouched = true;
+      (options.replaceFile || replaceFileWithRetry)(targetFile, targetText, 0o600);
+    }
+    if (canonicalChanged && canonicalText !== null) {
+      fs.mkdirSync(path.dirname(canonicalFile), { recursive: true, mode: 0o700 });
+      canonicalTouched = true;
+      replaceFileWithRetry(canonicalFile, canonicalText, 0o600);
+    }
+  } catch (error) { rollback(); throw error; }
+  return { changed: targetChanged, rollback };
 }
 function assertSafePath(file) {
   let cursor = path.resolve(file);
@@ -262,8 +401,13 @@ function configurePersona(options) {
   // 主账号用于固定个性化来源；旧版共用设置没有对应账号，以当前账号作为主账号。
   const primaryUid = source.uid === 'legacy' ? String(options.currentUid) : String(source.uid);
   const next = { mode: 'shared', noticeDismissed: true, activeUid: String(options.currentUid), primaryUid };
+  const memorySource = readAccountMemorySource(options, primaryUid);
   const result = applySharedPersona({ ...options, sourceDir, targetUid: options.currentUid }, files, next);
-  return { settings: next, changed: result.changed };
+  let memoryResult;
+  try {
+    memoryResult = applySharedMemoryProfile({ ...options, targetUid: options.currentUid }, memorySource);
+  } catch (error) { result.rollback(); throw error; }
+  return { settings: next, changed: !!result.changed || !!memoryResult.changed };
 }
 function syncSharedPersonaForSwitch(options) {
   const settings = readPersonaSettings(options.backupRoot);
@@ -289,7 +433,19 @@ function syncSharedPersonaForSwitch(options) {
     if (!usableSource(files)) return { skipped: true, reason: 'source-changed' };
   }
   const next = { ...settings, activeUid: targetUid, primaryUid: primaryUid || settings.primaryUid };
-  return applySharedPersona({ ...options, sourceDir }, files, next);
+  const memorySource = readSwitchMemorySource(options, primaryUid);
+  const personaResult = applySharedPersona({ ...options, sourceDir }, files, next);
+  let memoryResult;
+  try {
+    memoryResult = applySharedMemoryProfile(options, memorySource);
+  } catch (error) { personaResult.rollback(); throw error; }
+  return {
+    changed: !!personaResult.changed || !!memoryResult.changed,
+    memorySynced: !!memorySource,
+    rollback() {
+      try { memoryResult.rollback(); } finally { personaResult.rollback(); }
+    },
+  };
 }
 function copyPersona(options) {
   if (options.confirmed !== true) throw new Error('请先确认复制个性化设置');
@@ -334,4 +490,5 @@ module.exports = {
   PERSONA_FILES, PERSONA_MODES, personaDir, inspectPersona, copyPersona,
   personaSettingsFile, readPersonaSettings, writePersonaSettings,
   sharedPersonaDir, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch,
+  memoryProfileFile, sharedMemoryProfileFile, parseMemoryProfile, renderMemoryProfile,
 };

@@ -13,7 +13,7 @@ CodeBuddy 支持范围为 **Electron 客户端窗口**；聊天输入区位于�
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.4），遵循 AGPL-3.0-or-later 许可。
+> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.5），遵循 AGPL-3.0-or-later 许可。
 
 > [!IMPORTANT]
 > **维护范围**：本仓库目前只负责 **WorkDaddy（WorkBuddy 国内版，`workbuddy-cn`，Windows）** 的开发与更新，不进行其余软件（WorkDaddy AI、CodeDaddy CN、CodeDaddy 及其他 CLI / 客户端）的开发与发布；这些产品的历史代码仅保留在仓库中供参考。
@@ -40,7 +40,7 @@ CodeBuddy 支持范围为 **Electron 客户端窗口**；聊天输入区位于�
 - **防止电脑休眠**：睡前任务未完成，开启休眠模式，任务结束后自动切换成允许休眠。
 - **异常中断会话自动继续**：AI 回复因网络波动、超时等原因中断时，自动让异常中断任务继续执行。
 - **快捷短语**：常用语存进面板，输入框操作栏一键点发；
-- **同步个性化（固定主账号）**：所有账号共用主账号的同一份个性化设置；仅主账号的修改会同步到其他账号，切换账号时其他账号副本会被覆盖并自动备份。可在「账号设置 → 同步个性化」中随时更换主账号；不包含「管理记忆」中的云端记忆。
+- **同步个性化（固定主账号）**：所有账号共用主账号的同一份个性化设置与长期记忆档案（User Memory Profile）；仅主账号的修改会同步到其他账号，切换账号时其他账号副本会被覆盖并自动备份。可在「账号设置 → 同步个性化」中随时更换主账号。
 
 ---
 
