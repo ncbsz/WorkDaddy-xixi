@@ -601,7 +601,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.5';
-const DAEMON_BUILD_ID = 'release-1.6.5-xixi-memory-profile-sync';
+const DAEMON_BUILD_ID = 'release-1.6.5-xixi-memory-profile-sync-all';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.

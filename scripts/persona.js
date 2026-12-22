@@ -403,11 +403,31 @@ function configurePersona(options) {
   const next = { mode: 'shared', noticeDismissed: true, activeUid: String(options.currentUid), primaryUid };
   const memorySource = readAccountMemorySource(options, primaryUid);
   const result = applySharedPersona({ ...options, sourceDir, targetUid: options.currentUid }, files, next);
-  let memoryResult;
+  // 保存共享设置时一次性同步所有可用账号：此前只同步当前账号，其余账号要等到
+  // 通过 WorkDaddy 切到该账号时才更新，容易表现为“没有完全同步”。
+  const extraTargets = [...new Set(options.accounts.map(a => String(a.uid)))].filter(uid =>
+    uid !== String(options.currentUid) && uid !== primaryUid && validUid(uid) && !scopedAccount(options.accounts, uid));
+  const applied = [{ persona: result, memory: null }];
   try {
-    memoryResult = applySharedMemoryProfile({ ...options, targetUid: options.currentUid }, memorySource);
-  } catch (error) { result.rollback(); throw error; }
-  return { settings: next, changed: !!result.changed || !!memoryResult.changed };
+    applied[0].memory = applySharedMemoryProfile({ ...options, targetUid: options.currentUid }, memorySource);
+    // 当前账号恰好是主账号时，上面的投影会补写它的 workspace-state.json；
+    // 后续目标账号需以最新的主账号快照作为来源，避免误报“来源已变化”。
+    const extraFiles = extraTargets.length && String(options.currentUid) === primaryUid ? snapshot(sourceDir) : files;
+    for (const uid of extraTargets) {
+      const extraPersona = applySharedPersona({ ...options, sourceDir, targetUid: uid }, extraFiles, next);
+      const entry = { persona: extraPersona, memory: null };
+      applied.push(entry);
+      entry.memory = applySharedMemoryProfile({ ...options, targetUid: uid }, memorySource);
+    }
+  } catch (error) {
+    for (const entry of applied.slice().reverse()) {
+      try { if (entry.memory) entry.memory.rollback(); } catch (_) {}
+      try { entry.persona.rollback(); } catch (_) {}
+    }
+    throw error;
+  }
+  const changed = applied.some(entry => !!entry.persona.changed || !!(entry.memory && entry.memory.changed));
+  return { settings: next, changed };
 }
 function syncSharedPersonaForSwitch(options) {
   const settings = readPersonaSettings(options.backupRoot);

@@ -365,3 +365,30 @@ test('memory write failure rolls back persona projection, settings and target me
   assert.equal(fs.readFileSync(bMemory, 'utf8'), beforeMemory);
   assert.equal(p.readPersonaSettings(f.options.backupRoot).activeUid, 'a');
 });
+
+test('saving shared settings syncs every eligible account, not only the current one', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A profile', 11);
+  writeMemoryProfile(f, 'c', 'C old', 1);
+  f.options.accounts.push({ uid: 'c' });
+  f.write('a', 'MEMORY.md', 'a memory');
+  f.write('c', 'IDENTITY.md', 'cIDENTITY.md');
+  f.write('c', 'USER.md', 'cUSER.md');
+  f.write('c', 'SOUL.md', 'cSOUL.md');
+  f.write('c', 'MEMORY.md', 'c memory');
+  const sourceA = p.listPersonaSources(f.options).find(source => source.uid === 'a');
+  const saved = p.configurePersona({ ...f.options, currentUid: 'a', mode: 'shared', sourceUid: 'a', revision: sourceA.revision });
+  assert.equal(saved.changed, true);
+  assert.equal(saved.settings.primaryUid, 'a');
+  for (const uid of ['b', 'c']) {
+    assert.equal(fs.readFileSync(f.file(uid, 'USER.md'), 'utf8'), 'aUSER.md');
+    assert.equal(fs.readFileSync(f.file(uid, 'MEMORY.md'), 'utf8'), 'a memory');
+    const parsed = p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, uid), 'utf8'), uid);
+    assert.equal(parsed.memoryBlock, 'A profile');
+    assert.equal(parsed.data.uid, uid);
+    assert.equal(parsed.version, 11);
+  }
+  const refreshed = p.listPersonaSources(f.options).find(source => source.uid === 'a');
+  const again = p.configurePersona({ ...f.options, currentUid: 'a', mode: 'shared', sourceUid: 'a', revision: refreshed.revision });
+  assert.equal(again.changed, false);
+});
