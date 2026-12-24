@@ -2,34 +2,55 @@
 
 **Language:** [简体中文](README.md) · [English](README_en.md) · [日本語](README_ja.md)
 
-> **WorkDaddy / CodeDaddy enhance WorkBuddy and CodeBuddy desktop clients with separate account backups, account switching, session migration, model management, and automations. WorkBuddy also supports quiet approvals, auto-continue, prompt stashing, quick phrases, and five themes. Accounts and configuration stay on your computer.**
+> **WorkDaddy is a desktop enhancement assistant for WorkBuddy (mainland China edition, Windows): separate account backups with one-click switching, session migration, model management, themes, automation tasks, and personalization plus long-term memory sync from a fixed primary account. Accounts and configuration stay on your computer.**
 > Local loopback CDP injection · the official installation is never modified.
 
-A desktop enhancement tool for [WorkBuddy](https://www.workbuddy.cn/), [WorkBuddy AI](https://www.workbuddy.ai/), [CodeBuddy CN](https://www.codebuddy.cn/), and [CodeBuddy](https://www.codebuddy.ai/), built on **Chrome DevTools Protocol (CDP)**.
-CodeBuddy support targets its **Electron client window**; the chat composer runs in a separate webview, so composer-only enhancements such as prompt stashing and quick phrases are not available. Local debugging interfaces connect to the running client without modifying its official installation or signature.
+WorkDaddy connects to the running [WorkBuddy](https://www.workbuddy.cn/) desktop client (mainland edition, profile `workbuddy-cn`, Windows 10/11) through **Chrome DevTools Protocol (CDP)**, injects a local panel, and serves a local HTTP API. It never modifies the official installation, binary, or signature.
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blueviolet)
-![Platform](https://img.shields.io/badge/platform-macOS%2011%2B%20%7C%20Windows%2010%2F11%20%7C%20Linux-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey)
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
 > **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.5), licensed under AGPL-3.0-or-later.
 
 > [!IMPORTANT]
-> **Maintenance scope**: This repository currently maintains only **WorkDaddy (WorkBuddy CN, `workbuddy-cn`, Windows)**. The maintainer does not develop or publish the remaining products (WorkDaddy AI, CodeDaddy CN, CodeDaddy, or other CLI / client variants); their historical code remains in the repository for reference only.
+> **Maintenance scope**: This repository develops and maintains only **WorkDaddy (WorkBuddy mainland edition, `workbuddy-cn`, Windows)** and does not develop or publish other products. The runtime environment is Windows 10/11 with WorkBuddy mainland edition.
 
 ---
 
-## Clients and feature scope
+## Current version (1.6.5)
 
-| Official client | Package brand | Profile |
-| --- | --- | --- |
-| WorkBuddy mainland | WorkDaddy | `workbuddy-cn` |
-| WorkBuddy AI international | WorkDaddy AI | `workbuddy-ai` |
-| CodeBuddy CN mainland (Electron) | CodeDaddy CN | `codebuddy-cn` |
-| CodeBuddy international (Electron) | CodeDaddy | `codebuddy-intl` |
+- **Personalization sync (fixed primary account):** in **Account settings → Sync personalization**, every account shares the primary account's personalization files and long-term memory profile (User Memory Profile, `~/.workbuddy/memory/<uid>_memory.md`). Only edits on the primary account sync; when switching accounts, changing the primary account, or saving settings, other accounts are overwritten with the primary account's content and backed up automatically.
+- **Primary account always selectable, shown, and replaceable:** the **Primary account (personalization source)** selector is always visible and shows the current primary account. Picking a primary account while in independent mode automatically switches to shared mode. If the primary account's profile is unavailable, sync falls back to the shared baseline copy without blocking the switch.
+- **Long-term memory profile sync:** the target account's `uid` is rewritten inside `RAW_JSON`, while the primary account's own file is left untouched. Backups are stored in `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`; the shared baseline snapshot is `persona\shared-memory.md`.
+- **Fixes and compatibility:** accounts that completed personalization are no longer misreported as "not set" (compatible with new clients that keep `BOOTSTRAP.md` and no longer write `onboardingCompletedAt`); the current conversation's consumed credits now update in real time; versioned main binary detection for WorkBuddy 5.12+/5.13+ is supported.
 
-- Note: CodeBuddy does not show the Enhance page; its Theme page provides native theme appearance, floating robot settings, and panel-height restore.
+---
+
+## What it does
+
+- **Fast account switching:** each account keeps a separate backup, so you can switch without scanning a QR code every time.
+- **Add an account without quitting:** **Add account** supports OAuth authorization in your browser while WorkBuddy stays open. The new account joins the list automatically. A traditional soft logout flow to the login page is also available.
+- **Encrypted account import/export:** export all account backups and import them on another computer in one click.
+- **Growth and activity:** view growth-task progress, daily check-in and activity status, consecutive active days, and Buddy unlock and travel status.
+- **Token and credit usage:** view daily token and credit consumption, filter by account, and see usage rankings by model and account.
+- **Credit-aware account suggestions:** when the current account runs low on credits, WorkDaddy suggests another usable account.
+- **Model rate limits and reset estimates:** when a rate limit is detected, the Accounts page shows the affected model and its estimated reset time.
+- **Per-account automatic keep-alive:** the built-in task does not auto-run by default. After you turn on its Auto-run switch in the task list, it checks each account's activity every day at 09:00 (a missed run is caught up when the client loads or the panel opens), switches only to inactive accounts and sends one message. It picks the first free model in the menu, collects those sessions into the sidebar's "Daily check-in" group, then restores the starting account.
+- **Automation tasks:** discover and import tasks from public GitHub / Gitee repositories, or describe what you need and let WorkBuddy create a task. Supports editing, manual/event/scheduled triggers, run logs, stopping tasks, and JSON / ZIP export.
+- **Quiet approval mode:** automatically handles zero-decision permission prompts while you are away.
+- **Stash prompts:** send drafts to the pending send queue from the composer with images, files, and quotes preserved for later.
+- **Themes:** Manage theme offers Follow system, Light, Dark, Eye-care green, Cyber purple, and Frosted glass. "Follow system" tracks the operating system's dark/light mode automatically. Frosted glass supports preset wallpapers, custom image wallpapers, and video wallpapers (MP4 / WebM, muted loop, paused while in background). Turning management off restores the client's native theme.
+- **Session migration:** copy sessions between accounts automatically or manually and continue working across accounts.
+- **Session branching:** once enabled under Enhance, any reply can start a new conversation that copies the chat up to that reply while the original conversation stays untouched.
+- **Model switching:** manage multiple configurations with the same model name, which WorkBuddy otherwise does not support.
+- **Sleep control:** prevent sleep while tasks are running, then allow normal sleep after tasks finish.
+- **Auto-continue:** automatically continue tasks interrupted by network fluctuations, timeouts, or similar failures.
+- **Quick phrases:** save common prompts in the panel and send them from the composer toolbar.
+- **Personalization sync (fixed primary account):** all accounts share the same personalization settings and long-term memory profile from the primary account; only edits on the primary account sync, and other accounts' edits are not used as a source and are overwritten (with automatic backups) on sync.
+
+---
 
 ## Preview
 
@@ -38,160 +59,64 @@ CodeBuddy support targets its **Electron client window**; the chat composer runs
 
 <img src="docs/images/grow-plan.png" width="700">
 
-![用量统计图](docs/images/usage.png)
+![Usage statistics](docs/images/usage.png)
 
-![界面预览图](docs/images/pannel-enhance.png)
-![界面预览图](docs/images/pannel-robot.png)
-![界面预览图](docs/images/pannel-theme.png)
-
----
-
-## What it does
-
-- **Fast account switching:** each client keeps separate account backups, so you can switch without scanning a QR code every time.
-- **Add an account without quitting:** authorize through OAuth in your browser while WorkBuddy stays open. The new account joins the list automatically. A traditional soft logout flow is also available.
-- **Encrypted account import/export:** move account backups between computers using a password-protected file.
-- **Growth and activity:** mainland editions show growth-task progress, daily check-in and activity status, consecutive active days, and Buddy unlock and travel status.
-- **Token and credit usage pages:** review daily token and credit consumption, filter by account, and view usage rankings by model and account.
-- **Credit-aware account suggestions:** when an account is running low on credits, WorkDaddy suggests another account you can use.
-- **Model rate limits and reset estimates:** when a model rate limit is detected, the Accounts page shows the affected model and its estimated reset time. If no reset time is provided, it displays “Time unknown.”
-- **Automation tasks:** discover and import tasks from public GitHub and Gitee repositories, or describe what you need and let WorkBuddy create a task. Supports manual, event, and scheduled triggers, run logs, stopping tasks, and JSON / ZIP export. Each task row has an Auto-run switch: turning it off stops automatic triggers but keeps manual runs.
-- **Automatic keep-alive for every account:** the built-in task does not auto-run by default. After you turn on its Auto-run switch in the task list, it checks each account's activity every day at 09:00 (a missed run is caught up when the client loads or the panel opens), switches only to inactive accounts and sends a single message. It picks the first free model in the menu and collects those sessions into the "Daily check-in" sidebar group, then restores the starting account. With auto-run off, you can still start it manually.
-- **Quiet approval mode:** automatically handle supported permission prompts while you are away.
-- **Stash prompts:** send drafts to WorkBuddy's pending message queue while preserving images, files, and quotes for later use.
-- **Themes:** WorkBuddy’s Manage theme switch offers Follow system, Light, Dark, Eye-care green, Cyber purple, and Frosted glass. “Follow system” tracks the operating system’s dark/light mode and switches automatically. Frosted glass supports preset wallpapers, custom image wallpapers, and video wallpapers (MP4 / WebM, muted loop, paused while the window is in the background); turning management off restores the client’s native appearance.
-- **Session migration:** copy sessions between accounts automatically or manually and continue working where you left off.
-- **Session branching:** once enabled under Enhance, any reply can start a new conversation that keeps the chat up to that reply, while the original conversation stays untouched.
-- **Model tools:** manage and switch models more easily, including multiple configurations with the same model name.
-- **Sleep control:** keep the computer awake while AI tasks run, then allow normal sleep when they finish.
-- **Auto-continue:** automatically continue tasks interrupted by network fluctuations, timeouts, or similar failures.
-- **Quick phrases:** save common prompts in the panel and send them from the composer toolbar.
-- **Personalization sync (fixed primary account):** all accounts share the same personalization settings and long-term memory profile (User Memory Profile) from the primary account; only edits on the primary account sync, and other accounts are overwritten (with automatic backups) when switching. Change the primary account anytime in Account settings → Sync personalization.
+![Panel preview](docs/images/pannel-enhance.png)
+![Panel preview](docs/images/pannel-robot.png)
+![Panel preview](docs/images/pannel-theme.png)
 
 ---
 
-## Installation
+## Installation (Windows)
 
-Install and sign in to the official client first, then choose the matching package brand from the table above. All four packages have separate installations and account backup directories. Spaces in package names are written as hyphens.
+Install and sign in to WorkBuddy mainland edition first, then download WorkDaddy:
 
-### macOS
+1. Download `WorkDaddy-Setup-x.y.z.exe` from [Releases](../../releases).
+2. Run the installer and follow the wizard. It installs per user into `%LOCALAPPDATA%\Programs\WorkDaddy` and does not require administrator privileges.
+3. Launch **WorkDaddy** from the desktop shortcut. When the robot button appears in the lower-right corner, you are ready to go.
 
-1. Download `WorkDaddy-x.y.z.dmg`, `WorkDaddy-AI-x.y.z.dmg`, `CodeDaddy-CN-x.y.z.dmg`, or `CodeDaddy-x.y.z.dmg` for your client from [Releases](../../releases).
-2. Open the DMG and drag the app into **Applications**.
-3. If macOS says Apple cannot check the app for malicious software:
-   1. Open **System Settings → Privacy & Security**.
-   2. Find the blocked WorkDaddy app and choose **Open Anyway**.
-   3. Confirm with your login password.
-      ![Installation guide](docs/images/install-guide.png)
-4. Launch the matching WorkDaddy / CodeDaddy app. It starts its local daemon and injects the panel into your client. The macOS launcher uses your local Node.js installation; Node.js 22.13 or newer is recommended.
-5. Once the robot button appears, you are ready to go.
+> The installer is not code-signed, so Windows SmartScreen may show "Unknown publisher". Choose **More info → Run anyway**. Account backups and runtime data live in `%APPDATA%\WorkDaddy` and are kept across upgrades.
 
-#### Enterprise / VPC clients
+### Windows portable ZIP
 
-On macOS, WorkDaddy scans apps whose names start with `WorkBuddy` and that contain `Contents/MacOS/Electron`, such as `WorkBuddy企业定制版.app`. It filters candidates by the WorkDaddy or WorkDaddy AI profile. If several clients match, a system picker lets you choose one and remembers your selection. No manual configuration file lookup is needed. For an app with a completely custom name, run this advanced configuration command from the source directory:
+Use `WorkDaddy-Portable-x.y.z.zip`:
 
-```bash
-node scripts/workbuddy-target.js --configure --platform darwin \
-  --profile workbuddy-cn \
-  --binary "/Applications/Enterprise Client.app/Contents/MacOS/Electron" \
-  --data-dir "$HOME/Library/Application Support/WorkDaddy"
-```
+1. Install and sign in to WorkBuddy mainland edition first.
+2. Extract the ZIP to a writable directory; do not run it from inside the archive.
+3. Run `Start-WorkDaddy.cmd` at the top of the extracted directory, or run `WorkDaddyLauncher.exe` directly.
+4. Run `Stop-WorkDaddy.cmd` to stop the background service.
 
-### Windows
+Portable packages do not create desktop shortcuts or uninstall entries; account backups and runtime data remain under `%APPDATA%\WorkDaddy` and do not move with the ZIP. Do not run the installed and portable copies together, or two portable copies together. Portable does not use the in-panel updater: run `Stop-WorkDaddy.cmd`, confirm the old process has stopped, then extract the newer ZIP. Choose Setup.exe when you want a persistent installation and desktop shortcut.
 
-1. Download `WorkDaddy-Setup-x.y.z.exe`, `WorkDaddy-AI-Setup-x.y.z.exe`, `CodeDaddy-CN-Setup-x.y.z.exe`, or `CodeDaddy-Setup-x.y.z.exe` for your client from [Releases](../../releases).
-2. Run the installer.
-3. Launch the matching brand from its desktop shortcut.
+### Enterprise / VPC clients
 
-#### Windows portable ZIPs
+The installer detects the WorkBuddy mainland client on the machine and shows its path and version. Enterprise users can click **Browse** to select their own `.exe`; no configuration files or environment variables need to be edited.
 
-Use the matching `<brand>-Portable-x.y.z.zip`, where `<brand>` is `WorkDaddy`, `WorkDaddy-AI`, `CodeDaddy-CN`, or `CodeDaddy`. Extract it to a writable directory, then run `Start-WorkDaddy.cmd` or `WorkDaddyLauncher.exe`. Run `Stop-WorkDaddy.cmd` before replacing it with a newer ZIP.
+The selection is saved in WorkDaddy's personal data directory and preserved during updates. Run the installer again to change it or return to the auto-detected official client. WorkDaddy pins the selected client version, so confirm the client again through the installer after it is upgraded or moved.
 
-Portable packages do not create shortcuts or uninstall entries. Backups remain under the current user’s `%APPDATA%\WorkDaddy`, not inside the ZIP. Do not run installed and portable copies of the same profile together. Portable editions do not use the panel’s installer updater.
+### Session workspace recovery
 
-#### Enterprise / VPC clients
+Deleted session workspaces are not rebuilt automatically by default. Restore the directory manually if an old session needs it; to enable automatic recovery, set `WORKDADDY_REPAIR_MISSING_SESSION_WORKSPACES=1` before starting WorkDaddy. Missing directories are then rebuilt periodically.
 
-Install the WorkDaddy or WorkDaddy AI edition that most closely matches your client's interface. The installer detects the corresponding official client and shows its path and version. Enterprise users can choose **Browse** to select their own `.exe`; no configuration files or environment variables need to be edited.
+### Build from source (developers)
 
-The selection is saved in WorkDaddy's personal data directory and preserved during updates. Run the installer again to change it or return to the detected official client. WorkDaddy pins the selected client version, so use the installer to confirm the client again after it is upgraded or moved.
-
-### Linux
-
-Ubuntu / Debian packages are available for `amd64` and `arm64`, with a matching Node.js runtime included. Install and sign in to the official client for the same architecture first.
-
-| Brand | DEB file | Installation directory / Debian package name |
-| --- | --- | --- |
-| WorkDaddy | `WorkDaddy_x.y.z_<arch>.deb` | `/opt/workdaddy` / `workdaddy` |
-| WorkDaddy AI | `WorkDaddy-AI_x.y.z_<arch>.deb` | `/opt/workdaddy-ai` / `workdaddy-ai` |
-| CodeDaddy CN | `CodeDaddy-CN_x.y.z_<arch>.deb` | `/opt/codedaddy-cn` / `codedaddy-cn` |
-| CodeDaddy | `CodeDaddy_x.y.z_<arch>.deb` | `/opt/codedaddy` / `codedaddy` |
-
-1. Download the matching file from [Releases](../../releases), choosing `amd64` or `arm64` for `<arch>`.
-2. Install it from your download directory, for example:
-
-   ```bash
-   sudo apt install ./CodeDaddy-CN_1.3.1_amd64.deb
-   ```
-
-3. Launch the matching brand from the application menu and follow the instructions to enable CDP. For CodeBuddy, open its Electron client window.
-
-All four packages can coexist and do not enable login autostart by default. Without an application menu, use the matching entry point:
-
-```bash
-bash /opt/workdaddy/scripts/launch-gui-linux.sh cn
-bash /opt/workdaddy-ai/scripts/launch-gui-linux.sh ai
-bash /opt/codedaddy-cn/scripts/launch-gui-linux.sh codebuddy-cn
-bash /opt/codedaddy/scripts/launch-gui-linux.sh codebuddy-intl
-```
-
-Optionally enable a systemd user service for your profile, for example:
-
-```bash
-WBSWITCH_PROFILE=codebuddy-cn bash /opt/codedaddy-cn/scripts/systemd-install-linux.sh
-```
-
-Uninstall with `sudo apt remove <package-name>`. Account backups and runtime data under `~/.config/WorkDaddy` are retained. Linux does not currently support updates from the panel; install the newer DEB to upgrade.
-
-For Linux source installation, use `scripts/install-linux.sh` and `scripts/relaunch-with-cdp-linux.sh` with the appropriate `WBSWITCH_PROFILE`. WorkBuddy AI can use `scripts/workbuddy-ai-linux.sh install` and `scripts/workbuddy-ai-linux.sh relaunch` for its isolated environment. Set `WBSWITCH_WORKBUDDY_BIN=/path/to/client` when you need to select a client executable explicitly.
-
-### Run from source (developers)
+Requires Node.js ≥ 22.13, Python, Go, and Inno Setup 6:
 
 ```bash
 git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
-bash scripts/install.sh           # Create the backup directory and start the daemon
-bash scripts/relaunch-with-cdp.sh  # Launch WorkBuddy with CDP on port 9222
+
+# Create the Windows staging ZIP (bundled Node.js runtime and Go-built launcher)
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.5 \
+  WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
+  bash scripts/build-win-zip.sh
+
+# Build Setup.exe and Portable ZIP
+powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
+  -Profile workbuddy-cn -Version 1.6.5 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
-All four clients share the same daemon code. Profiles bind it to the intended client rather than guessing from the first available CDP port:
-
-```bash
-WBSWITCH_PROFILE=workbuddy-cn bash scripts/relaunch-with-cdp.sh
-WBSWITCH_PROFILE=workbuddy-ai bash scripts/relaunch-with-cdp.sh
-WBSWITCH_PROFILE=codebuddy-cn bash scripts/relaunch-with-cdp.sh
-WBSWITCH_PROFILE=codebuddy-intl bash scripts/relaunch-with-cdp.sh
-```
-
-The release scripts build four DMGs for macOS, four DEBs per architecture for Linux, and a Setup.exe plus a Portable ZIP per client for Windows. Available downloads depend on the assets attached to each [Release](../../releases).
-
-```bash
-WORKDADDY_BUILD_VERSION=1.3.1 bash scripts/build-mac-dmg.sh
-WORKDADDY_BUILD_VERSION=1.3.1 WORKDADDY_BUILD_ARCH=amd64 bash scripts/build-linux-deb.sh
-WORKDADDY_BUILD_VERSION=1.3.1 WORKDADDY_BUILD_ARCH=arm64 bash scripts/build-linux-deb.sh
-```
-
-For macOS, use `WORKDADDY_BUILD_PROFILE` with any profile from the table above to build a single client. Windows Portable ZIPs are usable release downloads; `*-win64.zip` files are temporary installer build inputs.
-
-`install.sh`:
-
-- Creates the backup directory at `~/Library/Application Support/WorkDaddy`.
-- Migrates legacy backups from `~/Library/Application Support/HelloBuddy/accounts` on first launch, preserving the old directory.
-- Backs up the currently signed-in WorkBuddy account.
-- Removes old launchd registrations and starts the daemon manually; it no longer starts automatically at login.
-- Starts the background daemon immediately.
-- Opens the management interface at `http://127.0.0.1:47832`.
-
-> The installer starts the daemon once. After that, launch the appropriate WorkDaddy app when you need it.
+Outputs go to `release/windows/`: `WorkDaddy-Setup-x.y.z.exe` and `WorkDaddy-Portable-x.y.z.zip`. `*-win64.zip` is only a temporary installer build input, not a release package.
 
 ---
 
@@ -202,23 +127,20 @@ For macOS, use `WORKDADDY_BUILD_PROFILE` with any profile from the table above t
 ```text
 ┌─────────────┐  --remote-debugging-port=9222  ┌──────────────┐
 │  WorkBuddy  │ <───────────────────────────> │  WorkDaddy   │
-│  (Electron) │       Chrome DevTools         │  daemon.js   │
-│             │       Protocol (CDP)         │              │
-│  Renderer   │  ←── Runtime.evaluate ────    │  HTTP :47832 │
-│  Bottom     │      inject.js               │  Local API   │
-│  right      │                              │              │
-└─────────────┘                              └──────────────┘
+│  (Electron) │       Chrome DevTools          │   daemon.js  │
+│             │        Protocol (CDP)          │              │
+│  Renderer   │  ←── Runtime.evaluate ────     │  HTTP :47832 │
+│  Bottom     │      inject.js                 │  Local API   │
+└─────────────┘                                └──────────────┘
 ```
 
-The diagram uses mainland WorkBuddy as an example. In the profile order shown above, local API ports default to `47832`, `47833`, `47834`, and `47835`; renderer CDP ports default to `9222`, `9223`, `9224`, and `9225`. CodeBuddy additionally uses local main-process debugging ports `9244` / `9245` for native authentication and session storage.
+1. **Unmodified WorkBuddy binary:** the launcher adds `--remote-debugging-port=9222` when starting WorkBuddy. The binary and signature remain untouched.
+2. **CDP connection:** the daemon watches login and authentication network events, with a file watcher as a fallback, and backs up the current login by `account.uid` to a stable directory on every login or token refresh.
+3. **Injected UI:** `Runtime.evaluate` runs `inject.js` in the renderer, adding the robot button and the Accounts / Theme / Sessions / Models / Enhance / Automation / Computer / About pages.
+4. **Local HTTP API:** the daemon listens on `127.0.0.1:47832`; the panel calls it for account switching, theme application, growth progress, permission prompt settings, sleep control, and more.
+5. **Clear data boundaries:** account backups and local configuration stay local. Login and credit features call WorkBuddy's official API; update checks call GitHub / Gitee Releases. Explicit model connectivity tests send requests and the corresponding API key to the model service you configured.
 
-1. **Unmodified WorkBuddy binaries:** the launcher adds `--remote-debugging-port=9222` when starting WorkBuddy. Its binary and signature remain intact.
-2. **CDP connection:** the daemon watches login and authentication network events, with a file watcher as a fallback. Login and token refresh events back up the current account to a stable local directory using `account.uid`.
-3. **Injected UI:** `Runtime.evaluate` runs `inject.js` in the renderer, adding the robot button and the Accounts, Theme, Sessions, Models, Enhance, Automation, Computer, and About pages according to client capabilities. CodeBuddy hides Enhance.
-4. **Local HTTP API:** the daemon listens on `127.0.0.1:47832`. The panel uses it for account switching, themes, check-ins, permission prompts, sleep control, and other features.
-5. **Data boundaries:** account backups and configuration stay local. Login and credit features call the corresponding client’s official APIs; update checks call GitHub / Gitee Releases. Explicit model connectivity tests send requests and the corresponding API key to the model service you configured.
-
-> Why CDP instead of an official plugin system? It connects directly to the running app, detects authentication changes, and injects the panel and style patches. WorkBuddy updates generally remain compatible as long as its interface does not change substantially.
+> Why CDP instead of an official plugin mechanism? It connects directly to the running app, detects login changes at the event level, and injects UI and style patches. WorkBuddy updates generally keep working as long as its interface does not change substantially.
 
 ---
 
@@ -226,66 +148,75 @@ The diagram uses mainland WorkBuddy as an example. In the profile order shown ab
 
 ### Panel
 
-Click the robot button in the lower-right corner of WorkBuddy or the CodeBuddy Electron window and choose a tab:
+Click the robot button in the lower-right corner of the WorkBuddy window and choose a tab:
 
 | Tab            | Purpose                                                                                                                                   |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**   | View account counts, credits, model rate limits and estimated reset times, daily check-in status, consecutive active days, growth progress, and Buddy travel status; switch, delete, or add accounts; import/export encrypted backups               |
-| **Theme**      | WorkBuddy: manage six themes (including follow system), wallpapers, avatars, blur, and overlays. CodeBuddy: native theme appearance and black or white floating robot settings; restore a custom panel height     |
+| **Accounts**   | View account count, credits, model rate limits and estimated reset times, check-in status, consecutive active days, growth progress, and Buddy travel status; switch, delete, or add accounts; import/export encrypted backups; manage personalization sync and the primary account in Account settings |
+| **Theme**      | Manage six themes (including Follow system), wallpapers, avatars, and backgrounds; Follow system tracks the OS dark/light mode automatically |
 | **Sessions**   | Filter by account and date, copy or delete in bulk, and configure automatic session or workspace copying when switching accounts          |
-| **Models**     | Manage current and alternative models, including backups, copying, editing, enabling, connectivity tests, and bulk deletion               |
-| **Enhance**    | Configure quiet approvals, auto-continue, session branching, prompt stashing, and quick phrases                                                              |
-| **Automation** | Discover and import tasks from public repositories, create and manage tasks, configure event or scheduled triggers, inspect run logs, stop running tasks, and export JSON or ZIP files |
+| **Models**     | Manage current and alternative models, including backup, copy, edit, enable, connectivity test, and bulk delete                            |
+| **Enhance**    | Configure quiet approvals, auto-continue, session branching, prompt stashing, and quick phrases                                             |
+| **Automation** | Discover and import tasks from GitHub / Gitee, create tasks with WorkBuddy, manage triggers and run logs, and export JSON / ZIP           |
 | **Computer**   | Allow or prevent sleep, or restore normal sleep after all AI tasks finish                                                                 |
-| **About**      | View version and project information, check for and install updates, and choose Chinese or English       |
+| **About**      | View version and project information, check for and install updates, and choose Chinese or English                                        |
 
-**Composer tools (WorkBuddy / WorkBuddy AI only):** enable **Stash prompts** and **Quick phrases** separately in **Enhance** to show their composer toolbar buttons. Stashing adds the current draft to WorkBuddy's own message queue with text, images, files, and quotes **preserved**, and pauses automatic sending. The composer is then cleared. Queued content is kept per conversation and can be sent, edited, or deleted. Quick phrases can be created, edited, and managed in bulk in Enhance, then sent from the composer toolbar; sending does not delete them.
+**Composer tools:** enable **Stash prompts** and **Quick phrases** separately in **Enhance** to show their buttons in the composer toolbar. Stashing adds the current draft (text, images, files, quotes, **unchanged**) to WorkBuddy's pending send queue and pauses automatic sending. The composer is cleared afterward, and queued items are kept per conversation for sending, editing, or deleting. Quick phrases can be added, edited, and managed in bulk in Enhance and sent from the composer toolbar; sending does not delete them.
+
+**Personalization sync:** open **Account settings → Sync personalization**:
+
+1. Choose **Share across accounts** and pick the primary account (in independent mode, selecting a primary account switches to shared mode automatically and checks it).
+2. After saving, the primary account's personalization files (`IDENTITY.md` / `USER.md` / `SOUL.md` / `MEMORY.md` / workspace state) and long-term memory profile (User Memory Profile) are applied to the current account, and synced to the target account on later switches through WorkDaddy.
+3. Only edits on the primary account are used as the source; edits on other accounts are overwritten by the primary account on the next sync, with a backup saved to `%APPDATA%\WorkDaddy\persona\backups\`.
+4. The primary account can be changed at any time; if its profile is unavailable, sync falls back to the `persona\shared-memory.md` baseline.
 
 ### Automation
 
-Save repetitive actions as tasks: daily check-ins, account credit queries, conditional reminders, or sending a message in a specific conversation and waiting for a reply.
+Save repetitive actions as tasks, for example checking account credits, showing conditional reminders, or sending a message in a specific conversation and waiting for a reply.
 
-1. Open **Automation** and use **Discover tasks** to browse tasks published in public repositories, or **Create with WorkBuddy** to describe what you need. WorkBuddy generates the task in a new conversation and adds it to the list when finished. You can also use **New task** to edit the step JSON yourself; **View capabilities** lists the currently supported operations.
-2. Choose a trigger: run manually, or respond to events such as client loading, panel opening, page readiness, and account switching. Schedules support intervals, daily, weekly, monthly, and a specific date and time.
-3. Enable, disable, edit, or copy tasks from the list. Manual tasks can run immediately; event and scheduled tasks run according to their configuration. Stop a running task when needed and inspect **Run logs** for results and failed steps.
+1. Open **Automation** to browse tasks in public repositories through **Discover tasks**, or use **Create with WorkBuddy** to describe what you need. WorkBuddy generates the task in a new conversation and adds it to the list when done; **View capabilities** lists the currently supported operations.
+2. Choose a trigger: run manually, or respond to events such as client loading, panel opening, page readiness, and account switching. Schedules support intervals, daily, weekly, monthly, or a specific time.
+3. Enable, disable, edit, or copy tasks from the list. Manual tasks can run immediately; event and scheduled tasks run according to configuration. Stop a running task when needed and inspect **Run logs** for results and failed steps.
 
-**Import and export:** import tasks from public repositories through **Discover tasks**. Imported tasks remain disabled, existing tasks with the same ID are not overwritten, and incompatible tasks show the reason. Use bulk actions to select tasks for export: one task produces a JSON file, while multiple tasks produce a ZIP for backup or sharing.
-
-Task definitions are stored locally and executed by the WorkDaddy daemon. Scheduled and event triggers require the daemon to remain running; steps that interact with a page also require the corresponding WorkBuddy client to be available. Task exports exclude account backups and run logs. The Automation page does not import local JSON or ZIP files.
+**Import and export:** import tasks from public GitHub / Gitee repositories through **Discover tasks**. Imported tasks stay disabled, existing tasks with the same ID are not overwritten, and incompatible tasks show the reason. Use bulk actions to export: one task produces JSON, multiple tasks produce a ZIP.
 
 #### Submit public tasks
 
-**Discover tasks** lists tasks from public GitHub and Gitee repositories. Example task JSON files are available in [`examples/automation-packages`](examples/automation-packages):
+**Discover tasks** lists tasks from public GitHub and Gitee repositories. Sample task JSON is available in [`examples/automation-packages`](examples/automation-packages):
 
 1. Create a public repository with a `tasks/` directory.
-2. Put your task JSON files in the `tasks/` directory (up to 1 MiB per file, up to 200 tasks per repository).
+2. Put your task JSON files in `tasks/` (up to 1 MiB per file, up to 200 tasks per repository).
 3. Commit and push to GitHub or Gitee.
 4. Add the keyword `WorkDaddyAutomationRepository` to the repository description.
 
-Repositories that follow this convention appear in **Discover tasks** after the next refresh (search results are cached for 10 minutes). Importing only reads the file and runs compatibility checks; imported tasks stay disabled and existing tasks with the same ID are not overwritten.
+Repositories following this convention appear in **Discover tasks** after the next refresh (search results are cached for 10 minutes). Importing only reads files and checks compatibility; tasks are not executed and stay disabled, and existing tasks with the same ID are not overwritten.
+
+Task definitions are stored locally and executed by the WorkDaddy daemon. Scheduled and event triggers require the daemon to keep running; steps that interact with pages also require WorkBuddy to be available. Task exports exclude account backups and run logs. The Automation page does not import local JSON / ZIP files.
 
 ### Move accounts to another computer
 
 Use **Export** and **Import** at the top-right of the Accounts page:
 
-1. On the old computer, open WorkDaddy, choose **Export**, and save the generated `WorkDaddy-账号导出-YYYY-MM-DD.json` file.
-2. Transfer it securely to the new computer and install and launch WorkDaddy there.
-3. Choose **Import** on the Accounts page and select the file. The restored accounts will be available in the account list.
+1. On the old computer, open WorkDaddy, click **Export**, and save the generated `WorkDaddy-账号导出-YYYY-MM-DD.json` file.
+2. Transfer the file securely to the new computer, then install and launch WorkDaddy there.
+3. Click **Import** on the Accounts page and select the file. Restored accounts become available in the account list.
 
-Current exports use your password, a fresh random salt, and AES-256-GCM encryption. The password is not stored in the export. The encrypted file still contains tokens that can restore login sessions, so protect it like a password and remove unneeded copies after migration. Legacy v1 exports can still be imported.
+Current exports use your password, a fresh random salt per export, and AES-256-GCM encryption. The password is not stored in the export. The file still contains tokens that can restore login sessions, so protect it like a password and delete unneeded copies after migration. Legacy v1 exports can still be imported.
+
+---
 
 ## Security and privacy
 
-- **Local data first:** account backups, themes, and local configuration are not uploaded in the background. Login and credit features access the corresponding client’s official APIs, and updates access GitHub / Gitee Releases. Explicit model connectivity tests send requests and the corresponding API key to the third-party model service you configured.
-
-A separate `SECURITY.md` may provide an expanded threat model; when it is not included, this section serves as the privacy and security overview.
+- **Local data first:** account backups, themes, and local configuration are not uploaded in the background. Login and credit features call WorkBuddy's official API; update checks access GitHub / Gitee Releases; explicit model connectivity tests send requests and the corresponding API key to the third-party model service you configured.
+- **No telemetry:** WorkDaddy does not upload install counters, activity counters, error reports, or usage logs.
+- A separate `SECURITY.md` may provide an expanded threat model; when absent, this section is the security and privacy overview.
 
 ---
 
 ## Contributing
 
-- Branches: **`dev` is the development branch** where every feature, fix, and documentation change lands and is verified; **`main` is the stable branch** that only receives fast-forward merges from `dev` at release time, so every commit on `main` matches a published version.
-- Issues are welcome; **code PRs should use `dev` as the base branch**. A PR opened against `main` is retargeted to `dev` and merged there, using a merge commit so your authorship is preserved.
+- Branches: **`main` is the only long-lived branch** in this repository. Features, fixes, and documentation changes go directly to `main`; pushes run syntax checks and the full test suite in GitHub Actions.
+- Issues are welcome. For code PRs, please use `main` as the base branch.
 - Before submitting, run `node --check scripts/*.js` and `node --test test/*.test.js` locally.
 
 ---
@@ -294,6 +225,6 @@ A separate `SECURITY.md` may provide an expanded threat model; when it is not in
 
 This project is licensed under the **[GNU Affero General Public License v3.0](LICENSE)** (`SPDX-License-Identifier: AGPL-3.0-or-later`).
 
-- WorkDaddy / CodeDaddy provide local UI and usability enhancements for WorkBuddy and CodeBuddy and **are not affiliated with either official product**.
-- WorkBuddy, CodeBuddy, their trademarks, and official assets belong to their respective owners. This project is not officially authorized or endorsed by either product.
+- WorkDaddy enhances the local WorkBuddy mainland desktop client's UI and usability and **is not affiliated with the official WorkBuddy product**.
+- WorkBuddy, its trademarks, and official assets belong to their respective owners. This project is not officially authorized or endorsed by WorkBuddy.
 - Third-party themes, wallpapers, and background images are provided for demonstration; check their rights before commercial use.
