@@ -365,3 +365,42 @@ test('memory write failure rolls back persona projection, settings and target me
   assert.equal(fs.readFileSync(bMemory, 'utf8'), beforeMemory);
   assert.equal(p.readPersonaSettings(f.options.backupRoot).activeUid, 'a');
 });
+
+test('empty memory profile written back by WorkBuddy is restored from the primary without repeated backups', t => {
+  const f = fixture(t);
+  writeMemoryProfile(f, 'a', 'A main memory', 11);
+  writeMemoryProfile(f, 'b', '', 0);
+  f.enable();
+  // WorkBuddy 会在共享启用后把目标账号档案周期性写回空 Version 0。
+  writeMemoryProfile(f, 'b', '', 0);
+  const backupDir = path.join(f.options.backupRoot, 'persona', 'backups', 'b-memory');
+  const backupsBefore = fs.existsSync(backupDir) ? fs.readdirSync(backupDir).length : 0;
+  const restored = p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'b' });
+  assert.equal(restored.restored, true);
+  const parsed = p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b');
+  assert.equal(parsed.memoryBlock, 'A main memory');
+  assert.equal(parsed.data.uid, 'b');
+  assert.equal(parsed.version, 11);
+  const backupsAfter = fs.existsSync(backupDir) ? fs.readdirSync(backupDir).length : 0;
+  assert.equal(backupsAfter, backupsBefore, '恢复被覆盖的空档案不应反复生成备份');
+  // 已有有效内容的档案视为用户/客户端新内容，不强制覆盖。
+  writeMemoryProfile(f, 'b', 'B custom edit', 2);
+  assert.equal(p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'b' }).skipped, true);
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b').memoryBlock, 'B custom edit');
+  // 主账号自身不改写。
+  writeMemoryProfile(f, 'a', 'A main memory updated', 12);
+  assert.equal(p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'a' }).skipped, true);
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'a'), 'utf8'), 'a').memoryBlock, 'A main memory updated');
+  // 独立模式不恢复空档案。
+  p.configurePersona({ ...f.options, currentUid: 'a', mode: 'independent' });
+  writeMemoryProfile(f, 'b', '', 0);
+  assert.equal(p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'b' }).skipped, true);
+});
+
+test('daemon watches the active memory directory and restores overwritten profiles', () => {
+  const daemon = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'), 'utf8');
+  assert.match(daemon, /function setupPersonaMemoryWatch\(\)/);
+  assert.match(daemon, /restoreSharedMemoryProfile\(\{ dataRoot: PROFILE\.dataRoot, backupRoot: DATA_DIR/);
+  assert.match(daemon, /personaMemoryWatcher = fs\.watch\(dir/);
+  assert.match(daemon, /schedulePersonaMemoryProtect\(name\.slice\(0, -'_memory\.md'\.length\)\)/);
+});

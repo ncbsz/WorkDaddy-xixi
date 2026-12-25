@@ -30,7 +30,7 @@ const crypto = require('crypto');
 const { accountIdentity, createSessionAccountResolver } = require('./account-identity');
 const { sanitizeSessionCopyError } = require('./session-copy-error');
 const net = require('net');
-const { inspectPersona, copyPersona, readPersonaSettings, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch } = require('./persona.js');
+const { inspectPersona, copyPersona, readPersonaSettings, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch, restoreSharedMemoryProfile } = require('./persona.js');
 let sessionSync = require('./session-sync.js');
 const { createSessionPinSync, readPinsInRenderer, applyPinsInRenderer } = require('./session-pin-sync');
 const {createCodeBuddyFiles, findNativeTranscripts} = require('./codebuddy-files.js');
@@ -601,7 +601,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.5';
-const DAEMON_BUILD_ID = 'release-1.6.5-xixi-memory-profile-sync';
+const DAEMON_BUILD_ID = 'release-1.6.5-xixi-memory-profile-sync-r2';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -2100,6 +2100,75 @@ if (AUTH_FILE) {
     if (cur.mtimeMs !== prev.mtimeMs) scheduleBackup('file-change');
   });
 }
+
+/* ================= 共享长期记忆保护（WorkBuddy 周期写回空档案） ================= */
+
+let personaMemoryWatcher = null;
+const personaMemoryProtectTimers = new Map();
+const personaMemoryProtectInFlight = new Set();
+
+function restorePersonaMemoryForUid(uid, attempt = 0) {
+  if (!uid || personaMemoryProtectInFlight.has(uid)) return;
+  personaMemoryProtectInFlight.add(uid);
+  try {
+    const accounts = listAccounts(DATA_DIR);
+    const current = currentAccount();
+    if (current && !accounts.some(a => String(a.uid) === String(current.uid))) accounts.push(current);
+    const result = restoreSharedMemoryProfile({ dataRoot: PROFILE.dataRoot, backupRoot: DATA_DIR, accounts, targetUid: uid });
+    if (result && result.restored) {
+      log(`[persona] 检测到账号 ${uid.slice(0, 8)} 的长期记忆被写回空档案，已从主账号恢复`);
+    }
+  } catch (error) {
+    if (attempt < 3) {
+      const timer = setTimeout(() => {
+        personaMemoryProtectTimers.delete(uid);
+        restorePersonaMemoryForUid(uid, attempt + 1);
+      }, 600);
+      timer.unref && timer.unref();
+      personaMemoryProtectTimers.set(uid, timer);
+      return;
+    }
+    log(`[persona] 恢复账号 ${uid.slice(0, 8)} 长期记忆失败: ${error.message}`);
+  } finally {
+    personaMemoryProtectInFlight.delete(uid);
+  }
+}
+
+function schedulePersonaMemoryProtect(uid) {
+  if (!uid) return;
+  const existing = personaMemoryProtectTimers.get(uid);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    personaMemoryProtectTimers.delete(uid);
+    restorePersonaMemoryForUid(uid);
+  }, 350);
+  timer.unref && timer.unref();
+  personaMemoryProtectTimers.set(uid, timer);
+}
+
+function setupPersonaMemoryWatch() {
+  if (PROFILE.kind !== 'workbuddy' || !PROFILE.capabilities.accounts) return;
+  const dir = path.join(PROFILE.dataRoot, 'memory');
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    personaMemoryWatcher = fs.watch(dir, (event, filename) => {
+      const name = filename === null || filename === undefined ? '' : String(filename);
+      if (!/^[A-Za-z0-9_-]{1,128}_memory\.md$/.test(name)) return;
+      schedulePersonaMemoryProtect(name.slice(0, -'_memory.md'.length));
+    });
+    if (personaMemoryWatcher && typeof personaMemoryWatcher.on === 'function') {
+      personaMemoryWatcher.on('error', error => log(`[persona] 长期记忆监听异常: ${error.message}`));
+    }
+  } catch (error) {
+    log(`[persona] 无法监听长期记忆目录: ${error.message}`);
+  }
+  // 启动后对当前账号补一次检查（守护进程升级/重启时可能已有空档案）。
+  try {
+    const current = currentAccount();
+    if (current && current.uid) schedulePersonaMemoryProtect(String(current.uid));
+  } catch (_) {}
+}
+setupPersonaMemoryWatch();
 
 /* ================= CDP 客户端（Node 22 内置 WebSocket，零依赖） ================= */
 
@@ -14335,6 +14404,7 @@ if (!IS_PORTABLE_WIN) {
 
 process.on('SIGTERM', () => {
   log('收到 SIGTERM，退出');
+  try { if (personaMemoryWatcher) personaMemoryWatcher.close(); } catch (_) {}
   try { if (codeBuddyNative) codeBuddyNative.close(); } catch (_) {}
   releaseDaemonLock();
   try { stopCaffeinate(); } catch (_) {}
@@ -14344,6 +14414,7 @@ process.on('SIGTERM', () => {
   process.exit(0);
 });
 process.on('SIGINT', () => {
+  try { if (personaMemoryWatcher) personaMemoryWatcher.close(); } catch (_) {}
   try { if (codeBuddyNative) codeBuddyNative.close(); } catch (_) {}
   releaseDaemonLock();
   process.exit(0);

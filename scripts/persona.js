@@ -117,7 +117,7 @@ function applySharedMemoryProfile(options, memorySource) {
   const canonicalText = memorySource.fromAccount ? memorySource.raw : null;
   const canonicalChanged = canonicalText !== null && canonicalText !== (canonicalBefore ? canonicalBefore.text : null);
   if (!targetChanged && !canonicalChanged) return noop;
-  if (targetChanged && before) {
+  if (targetChanged && before && options.skipTargetBackup !== true) {
     backupPersonaDirectory(backupRoot, `${targetUid}-memory`, { [path.basename(targetFile)]: before });
   }
   if (canonicalChanged && canonicalBefore) {
@@ -159,6 +159,32 @@ function applySharedMemoryProfile(options, memorySource) {
     }
   } catch (error) { rollback(); throw error; }
   return { changed: targetChanged, rollback };
+}
+function usableMemoryText(text) {
+  const profile = parseMemoryProfile(text, '');
+  return !!(profile && String(profile.memoryBlock || '').trim());
+}
+// WorkBuddy 在共享模式下可能把当前账号的 `<uid>_memory.md` 周期性写回空档案
+// （Version 0、无 Memory Block）。这里只在目标档案已不可用时从固定主账号恢复：
+// 不改写带有有效内容的账号档案，也不为被覆盖的空档案重复生成备份。
+function restoreSharedMemoryProfile(options) {
+  const settings = readPersonaSettings(options.backupRoot);
+  if (settings.mode !== 'shared') return { skipped: true, reason: 'mode' };
+  const accounts = Array.isArray(options.accounts) ? options.accounts : [];
+  const targetUid = String(options.targetUid || '');
+  if (!validUid(targetUid) || scopedAccount(accounts, targetUid)) return { skipped: true, reason: 'target' };
+  if (!accounts.some(a => String(a.uid) === targetUid)) return { skipped: true, reason: 'unknown-account' };
+  const primaryUid = String(settings.primaryUid || settings.activeUid || '');
+  if (!primaryUid || primaryUid === targetUid) return { skipped: true, reason: 'primary' };
+  let targetSnap = null;
+  try { targetSnap = readTextSnapshot(memoryProfileFile(options.dataRoot, targetUid), '长期记忆档案', MAX_MEMORY_PROFILE_SIZE); }
+  catch (_) { return { skipped: true, reason: 'unreadable' }; }
+  if (targetSnap && usableMemoryText(targetSnap.text)) return { skipped: true, reason: 'target-has-content' };
+  let source = null;
+  try { source = readSwitchMemorySource(options, primaryUid); } catch (_) { source = null; }
+  if (!source || !source.profile || !String(source.profile.memoryBlock || '').trim()) return { skipped: true, reason: 'no-source' };
+  const result = applySharedMemoryProfile({ ...options, targetUid, skipTargetBackup: true }, source);
+  return { restored: !!result.changed, rollback: result.rollback };
 }
 function assertSafePath(file) {
   let cursor = path.resolve(file);
@@ -491,4 +517,5 @@ module.exports = {
   personaSettingsFile, readPersonaSettings, writePersonaSettings,
   sharedPersonaDir, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch,
   memoryProfileFile, sharedMemoryProfileFile, parseMemoryProfile, renderMemoryProfile,
+  restoreSharedMemoryProfile,
 };
