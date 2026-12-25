@@ -251,7 +251,11 @@ test('account limit UI distinguishes usage limits from frequency limits', () => 
     assert.match(html, /频率限制/);
     assert.match(html, /预计恢复/);
     assert.match(html, /预计解封/);
+    // 每条记录分两行：首行模型名 + 限制类型，次行恢复时间；避免单行四列在窄浮层里重叠。
+    assert.match(html, /wbs-model-rate-limit-head"><b class="wbs-model-rate-limit-model">/);
+    assert.match(html, /wbs-model-rate-limit-line"><span class="wbs-model-rate-limit-reset-label">/);
   }
+  assert.doesNotMatch(source, /\.wbs-model-rate-limit-summary-row\{display:grid/);
 });
 
 test('renderer cap cleanup calls the native timer API with a valid receiver', () => {
