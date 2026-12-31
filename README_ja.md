@@ -12,20 +12,21 @@ WorkDaddy は **Chrome DevTools Protocol（CDP）** を通じて、実行中の 
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **プロジェクトの出典**：WorkDaddy は [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) によって作成され、その後コミュニティリポジトリ [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) に引き継がれました。本リポジトリは独立メンテナンス版です（現在 1.6.5）。AGPL-3.0-or-later ライセンスに従います。
+> **プロジェクトの出典**：WorkDaddy は [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) によって作成され、その後コミュニティリポジトリ [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) に引き継がれました。本リポジトリは独立メンテナンス版です（現在 1.6.6）。AGPL-3.0-or-later ライセンスに従います。
 
 > [!IMPORTANT]
 > **メンテナンス範囲**：本リポジトリは **WorkDaddy（WorkBuddy 中国本土版 `workbuddy-cn`、Windows）** のみを開発・更新し、その他の製品の開発・配布は行いません。動作環境は Windows 10/11 と WorkBuddy 中国本土版です。
 
 ---
 
-## 現在のバージョン（1.6.5）
+## 現在のバージョン（1.6.6）
 
 - **パーソナライズの同期（固定プライマリアカウント）：** 「アカウント設定 → パーソナライズを同期」で、すべてのアカウントがプライマリアカウントのパーソナライズ設定と長期記憶プロファイル（User Memory Profile、`~/.workbuddy/memory/<uid>_memory.md`）を共有します。プライマリアカウントでの変更だけが同期され、アカウントの切り替え、プライマリアカウントの変更、設定の保存時に、他のアカウントはプライマリアカウントの内容で上書きされ、自動的にバックアップされます。
 - **プライマリアカウントは常に選択・表示・変更可能：** 「プライマリアカウント（パーソナライズの同期元）」の選択肢は常に表示され、現在のプライマリアカウントを示します。「アカウントごとに独立」の状態でプライマリアカウントを選ぶと、自動的に「すべてのアカウントで共有」に切り替わります。プライマリアカウントのプロファイルが利用できない場合は共有ベースラインのコピーにフォールバックし、切り替えを止めません。
 - **長期記憶プロファイルの同期：** 対象アカウントの `RAW_JSON` 内の `uid` を対象アカウントに書き換え、プライマリアカウント自身のファイルは変更しません。バックアップは `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\` に保存され、共有ベースラインのスナップショットは `persona\shared-memory.md` です。
 - **修正と対応：** パーソナライズを完了済みのアカウントが「未設定」と誤判定される問題を修正（`BOOTSTRAP.md` を残し `onboardingCompletedAt` を書き込まない新しいクライアントに対応）。現在の会話で消費したクレジットがリアルタイムに表示されない問題を修正。WorkBuddy 5.12+/5.13+ のバージョン化されたメインプログラムの認識に対応。
 - **WorkBuddy 5.14.2+ 対応：** 公式 5.14.2 は起動時に `--remote-debugging-port` などのデバッグスイッチを削除します。WorkDaddy はこのバージョンを開発デバッグ環境で起動して CDP 注入を維持し、開発用ログインファイル（`workbuddy-desktop-dev.info`）と通常のログインファイルを相互同期するため、バックアップ・アカウント切り替え・ログアウトも引き続き動作します。
+- **自動セッション同期の残り時間予測：** アカウント切り替え後の自動同期で、完了したセッションの進捗と書き込み済みデータ量から残り時間を予測し、セッションページの進捗カードと右下の同期通知に「予想残り時間」を表示します。サンプル不足時は「残り時間を計算中」と表示します。
 
 ---
 
@@ -108,13 +109,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # Windows のステージング ZIP を生成（Node.js ランタイムと Go でビルドしたランチャーを同梱）
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.5 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # Setup.exe と Portable ZIP をビルド
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.5 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 出力は `release/windows/` の `WorkDaddy-Setup-x.y.z.exe` と `WorkDaddy-Portable-x.y.z.zip` です。`*-win64.zip` はインストーラーのビルド用の一時的な入力であり、配布パッケージではありません。

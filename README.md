@@ -12,20 +12,21 @@ WorkDaddy 通过 **Chrome DevTools Protocol (CDP)** 连接运行中的 [WorkBudd
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.5），遵循 AGPL-3.0-or-later 许可。
+> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.6），遵循 AGPL-3.0-or-later 许可。
 
 > [!IMPORTANT]
 > **维护范围**：本仓库仅开发与维护 **WorkDaddy（WorkBuddy 国内版 `workbuddy-cn`，Windows）**；不开发或发布其他产品。运行环境为 Windows 10/11 + WorkBuddy 国内版。
 
 ---
 
-## 当前版本（1.6.5）
+## 当前版本（1.6.6）
 
 - **同步个性化（固定主账号）**：在「账号设置 → 同步个性化」中，所有账号共用主账号的个性化设置与长期记忆档案（User Memory Profile，`~/.workbuddy/memory/<uid>_memory.md`）。仅主账号的修改会同步到其他账号；切换账号、更换主账号或保存设置时，其他账号副本会被主账号内容覆盖并自动备份。
 - **主账号始终可选、回显与更换**：「主账号（个性化设置来源）」选择器始终显示并回显当前主账号；在「各账号独立」模式下直接选择主账号会自动切换为「所有账号共享」。主账号档案不可用时回退到共享基准副本，不阻断切换。
 - **长期记忆档案同步**：目标账号的 `RAW_JSON` 中 `uid` 改写为目标账号，主账号自身档案不改写；备份保存在 `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`，共享基准快照为 `persona\shared-memory.md`。
 - **修复与适配**：修复已完成个性化设置的账号被误判为「未设置」（兼容新版保留 `BOOTSTRAP.md` 且无 `onboardingCompletedAt` 的账号目录）；修复当前对话消耗的积分未实时显示；适配 WorkBuddy 5.12+/5.13+ 版本化主程序识别。
 - **兼容 WorkBuddy 5.14.2+**：官方 5.14.2 起会在启动时移除 `--remote-debugging-port` 等调试开关。WorkDaddy 启动该版本时自动以开发调试环境运行以保留 CDP 注入，并把开发版登录文件（`workbuddy-desktop-dev.info`）与常规登录文件双向同步，账号备份、切换与退出登录继续生效。
+- **自动会话同步剩余时间预估**：切换账号后的自动同步会根据已完成会话进度与已写入数据量估算剩余时间，在会话页同步进度条和右下角同步提示中显示「预计剩余 …」；样本不足时显示「剩余时间计算中」。
 
 ---
 
@@ -108,13 +109,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # 生成 Windows staging ZIP（含内置 Node.js 运行时与 Go 编译的启动器）
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.5 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # 编译 Setup.exe 与 Portable ZIP
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.5 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 产物输出到 `release/windows/`：`WorkDaddy-Setup-x.y.z.exe` 与 `WorkDaddy-Portable-x.y.z.zip`。`*-win64.zip` 仅为安装器构建的临时输入，不作发布包。

@@ -12,20 +12,21 @@ WorkDaddy connects to the running [WorkBuddy](https://www.workbuddy.cn/) desktop
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.5), licensed under AGPL-3.0-or-later.
+> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.6), licensed under AGPL-3.0-or-later.
 
 > [!IMPORTANT]
 > **Maintenance scope**: This repository develops and maintains only **WorkDaddy (WorkBuddy mainland edition, `workbuddy-cn`, Windows)** and does not develop or publish other products. The runtime environment is Windows 10/11 with WorkBuddy mainland edition.
 
 ---
 
-## Current version (1.6.5)
+## Current version (1.6.6)
 
 - **Personalization sync (fixed primary account):** in **Account settings → Sync personalization**, every account shares the primary account's personalization files and long-term memory profile (User Memory Profile, `~/.workbuddy/memory/<uid>_memory.md`). Only edits on the primary account sync; when switching accounts, changing the primary account, or saving settings, other accounts are overwritten with the primary account's content and backed up automatically.
 - **Primary account always selectable, shown, and replaceable:** the **Primary account (personalization source)** selector is always visible and shows the current primary account. Picking a primary account while in independent mode automatically switches to shared mode. If the primary account's profile is unavailable, sync falls back to the shared baseline copy without blocking the switch.
 - **Long-term memory profile sync:** the target account's `uid` is rewritten inside `RAW_JSON`, while the primary account's own file is left untouched. Backups are stored in `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`; the shared baseline snapshot is `persona\shared-memory.md`.
 - **Fixes and compatibility:** accounts that completed personalization are no longer misreported as "not set" (compatible with new clients that keep `BOOTSTRAP.md` and no longer write `onboardingCompletedAt`); the current conversation's consumed credits now update in real time; versioned main binary detection for WorkBuddy 5.12+/5.13+ is supported.
 - **WorkBuddy 5.14.2+ compatibility:** official 5.14.2 strips `--remote-debugging-port` and other debug switches at startup. WorkDaddy now launches that build in its development-debug environment so CDP injection remains available, and mirrors the development auth file (`workbuddy-desktop-dev.info`) with the regular login file so backup, account switching, and logout keep working.
+- **Auto session sync ETA:** automatic sync after account switching estimates the remaining time from completed-session progress and bytes written, showing an estimated remaining time in the Sessions page progress card and the bottom-right sync notice; it shows "Calculating remaining time" when early samples are unavailable.
 
 ---
 
@@ -108,13 +109,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # Create the Windows staging ZIP (bundled Node.js runtime and Go-built launcher)
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.5 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # Build Setup.exe and Portable ZIP
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.5 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 Outputs go to `release/windows/`: `WorkDaddy-Setup-x.y.z.exe` and `WorkDaddy-Portable-x.y.z.zip`. `*-win64.zip` is only a temporary installer build input, not a release package.

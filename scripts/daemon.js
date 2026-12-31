@@ -601,8 +601,8 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // SemVer 2.0.0：PATCH 只放修复；兼容新增功能用 MINOR（1.3.0 起按此执行）。
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
-const DAEMON_VERSION = '1.6.5';
-const DAEMON_BUILD_ID = 'release-1.6.5-xixi-workbuddy-514-compat';
+const DAEMON_VERSION = '1.6.6';
+const DAEMON_BUILD_ID = 'release-1.6.6-xixi-session-sync-eta';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -6764,13 +6764,20 @@ async function buildAutoCopyPlan(sourceUid, targetUid, requestedSessionIds = [])
   // Filter the hot path in one batch. The persisted mapping and the target
   // session row already carry the same revisions used by copySessionRecord;
   // unchanged sessions do not need to enter the worker pool at all.
-  return lineageRows.filter((row) => {
+  const planned = lineageRows.filter((row) => {
     const mapping = row.lineageId ? mappings.get(String(row.lineageId)) : null;
     if (!mapping || mapping.fingerprintVersion !== 3 || !mapping.targetId) return true;
     const targetRow = targetById.get(String(mapping.targetId));
     return !targetRow || sessionTitlePair(row) !== sessionTitlePair(targetRow) || !mappingSourceRevisionMatches(mapping, source, row) ||
       (!mappingTargetRevisionMatches(mapping, targetRow) &&
        !mappingTargetLifecycleRevisionMatches(mapping, targetRow));
+  });
+  // Mapping metadata carries the last known source snapshot size. Reuse it as
+  // an advisory ETA hint without adding a directory scan to the hot path.
+  return planned.map((row) => {
+    const mapping = row.lineageId ? mappings.get(String(row.lineageId)) : null;
+    const hint = Number(mapping && (mapping.totalBytes != null ? mapping.totalBytes : mapping.sourceBytes));
+    return Number.isFinite(hint) && hint > 0 ? Object.assign({}, row, { estimatedBytes: hint }) : row;
   });
 }
 
@@ -6988,7 +6995,12 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     // Each source snapshot already computes its byte total. Avoid a separate
     // full directory walk here: the old pre-scan doubled metadata I/O before
     // the per-session snapshot pass, especially on Windows with many files.
-    job.totalBytes = null;
+    // Plan rows may carry a persisted mapping size hint for an advisory ETA;
+    // only use it when every planned row has one so partial totals never
+    // understate the remaining work.
+    const sizeHints = job.plan.map((row) => Number(row && row.estimatedBytes));
+    job.totalBytes = job.plan.length && sizeHints.every((value) => Number.isFinite(value) && value > 0)
+      ? sizeHints.reduce((sum, value) => sum + value, 0) : null;
     // Session snapshots are independent across lineages. A small worker pool
     // prevents hundreds of "already equal" sessions from serialising all
     // directory metadata I/O, while keeping the disk pressure bounded on
@@ -7171,10 +7183,35 @@ async function refreshCopiedSessionList(job) {
   return refreshWorkBuddySessionList(job.targetUid, 'sessions-auto-copy');
 }
 
+function estimateAutoCopyRemainingSeconds(job, now = Date.now()) {
+  if (!job || job.status !== 'running' || job.copyStartedAt == null) return null;
+  const total = Math.max(0, Number(job.total) || 0);
+  if (!total) return null;
+  const processed = Math.min(total, Math.max(0, Number(job.processed) || 0));
+  if (processed >= total) return 0;
+  const elapsedMs = Math.max(0, (Number(now) || Date.now()) - Number(job.copyStartedAt));
+  // Very early samples jump wildly; wait briefly before showing a countdown.
+  if (elapsedMs < 500) return null;
+  let estimateMs = null;
+  if (processed > 0) estimateMs = elapsedMs * (total - processed) / processed;
+  // Byte progress covers the long tail of a single large session while
+  // completed-session count covers many tiny no-op checks. Keep the larger
+  // estimate so the UI does not promise an early finish before remaining I/O.
+  const copiedBytes = Number(job.copiedBytes);
+  const totalBytes = Number(job.totalBytes);
+  if (Number.isFinite(copiedBytes) && copiedBytes > 0 && Number.isFinite(totalBytes) && totalBytes > copiedBytes) {
+    const byteEstimateMs = elapsedMs * (totalBytes - copiedBytes) / copiedBytes;
+    estimateMs = estimateMs == null ? byteEstimateMs : Math.max(estimateMs, byteEstimateMs);
+  }
+  if (estimateMs == null || !Number.isFinite(estimateMs)) return null;
+  return Math.max(1, Math.ceil(estimateMs / 1000));
+}
+
 function publicAutoCopyJob(job) {
   if (!job) return null;
+  const now = Date.now();
   const copiedBytes = typeof job.copiedBytes === 'number' && Number.isFinite(job.copiedBytes) ? Math.max(0, job.copiedBytes) : null;
-  const elapsedMs = job.copyStartedAt == null ? 0 : Math.max(0, (job.finishedAt == null ? Date.now() : job.finishedAt) - job.copyStartedAt);
+  const elapsedMs = job.copyStartedAt == null ? 0 : Math.max(0, (job.finishedAt == null ? now : job.finishedAt) - job.copyStartedAt);
   return {
     id: job.id,
     status: job.status,
@@ -7185,6 +7222,7 @@ function publicAutoCopyJob(job) {
     processedBytes: typeof job.processedBytes === 'number' ? Math.max(0, job.processedBytes) : null,
     totalBytes: typeof job.totalBytes === 'number' && Number.isFinite(job.totalBytes) ? Math.max(0, job.totalBytes) : null,
     averageBytesPerSecond: copiedBytes == null || !elapsedMs ? null : Math.round(copiedBytes * 1000 / elapsedMs),
+    estimatedRemainingSeconds: estimateAutoCopyRemainingSeconds(job, now),
     skipped: job.skipped,
     partial: job.partial,
     failed: job.failed,

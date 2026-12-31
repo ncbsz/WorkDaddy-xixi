@@ -10967,7 +10967,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var title = job.status === 'queued' ? '会话同步等待中' : job.status === 'running' ? '正在同步会话' : '会话同步失败';
       var route = sessionCopyAccountLabel(job.sourceUid, job.sourceName) + ' → ' + sessionCopyAccountLabel(job.targetUid, job.targetName);
       var detail = route;
-      if (active && job.currentLabel) detail += ' · ' + job.currentLabel;
+      var etaText = sessionCopyEtaText(job);
+      if (active) {
+        if (etaText) detail += ' · ' + etaText;
+        if (job.currentLabel) detail += ' · ' + job.currentLabel;
+      }
       else if (job.status === 'done') detail += ' · 新同步 ' + (Number(job.copied) || 0) + '，已存在 ' + (Number(job.skipped) || 0);
       else if (job.status === 'conflict') detail += ' · ' + (Number(job.conflicts) || 1) + ' 个会话已分叉，已保留双方内容';
       else if (job.status === 'partial') detail += ' · 有 ' + ((Number(job.failed) || 0) + (Number(job.partial) || 0)) + ' 项需要留意';
@@ -10978,7 +10982,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       box.querySelector('.wbs-sess-copy-detail').textContent = detail;
       var progress = box.querySelector('.wbs-sess-copy-track');
       progress.setAttribute('aria-valuenow', String(percent));
-      progress.setAttribute('aria-valuetext', title + '，' + processed + '/' + total);
+      progress.setAttribute('aria-valuetext', title + '，' + processed + '/' + total + (active && etaText ? '，' + etaText : ''));
       box.querySelector('.wbs-sess-copy-fill').style.width = percent + '%';
       box.hidden = false;
     }
@@ -18403,6 +18407,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return groups;
     }
 
+    function sessionCopyEtaText(job) {
+      if (!job || job.status !== 'running') return '';
+      var seconds = job.estimatedRemainingSeconds;
+      if (seconds === null || typeof seconds === 'undefined' || !isFinite(Number(seconds))) return '剩余时间计算中';
+      var s = Math.max(1, Math.ceil(Number(seconds)));
+      if (s < 60) return '预计剩余 ' + s + ' 秒';
+      var m = Math.floor(s / 60);
+      var rem = s % 60;
+      if (m < 60) return '预计剩余 ' + m + ' 分' + (rem ? ' ' + rem + ' 秒' : '');
+      var h = Math.floor(m / 60);
+      return '预计剩余 ' + h + ' 小时 ' + (m % 60) + ' 分';
+    }
+
     function sessionCopySizeText(bytes) {
       if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
       var units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -18538,7 +18555,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var title = job.status === 'queued' ? '同步等待中' : active ? '正在同步会话' : job.status === 'done' ? '同步完成' : job.status === 'conflict' ? '同步完成，已保留分叉' : job.status === 'partial' ? '同步完成，部分失败' : '同步失败';
       var sourceLabel = sessionCopyAccountLabel(job.sourceUid, job.sourceName);
       var targetLabel = accountName || sessionCopyAccountLabel(job.targetUid, job.targetName);
-      var status = active ? '正在把已标记的会话从「' + sourceLabel + '」同步到「' + targetLabel + '」' :
+      var etaText = sessionCopyEtaText(job);
+      var status = active ? '正在把已标记的会话从「' + sourceLabel + '」同步到「' + targetLabel + '」' + (etaText ? ' · ' + etaText : '') :
         job.status === 'error' ? (job.error || '同步任务异常中断，请稍后重新同步') : '';
       node.className = 'wbs-session-copy-notice is-' + String(job.status || 'running');
       node.querySelector('.wbs-session-copy-title').textContent = title;
@@ -18562,7 +18580,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       actions.hidden = active || !(noticeGroups && (noticeGroups.copied.length || noticeGroups.failed.length));
       var track = node.querySelector('.wbs-session-copy-track');
       track.setAttribute('aria-valuenow', String(percent));
-      track.setAttribute('aria-valuetext', title + '，' + processed + '/' + total);
+      track.setAttribute('aria-valuetext', title + '，' + processed + '/' + total + (active && etaText ? '，' + etaText : ''));
       node.querySelector('.wbs-session-copy-fill').style.width = percent + '%';
       placeSessionCopyNotice();
       if (job.status === 'error') node.querySelector('.wbs-session-copy-countdown').textContent = '请查看明细';
