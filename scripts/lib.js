@@ -18,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { getProfile, profileDataDir, sharedDataDir } = require('./profiles.js');
+const { devAuthFilePath, normalAuthFilePath } = require('./workbuddy-debug-compat.js');
 
 const plat = require('./platform.js');
 
@@ -1956,14 +1957,25 @@ function resolveAuthTarget(dataDir, uid, authJson) {
 function authMirrorTargets(target, profile = ACTIVE_PROFILE) {
   const name = path.basename(String(target || ''));
   if (!safeAuthFileName(name) || !profile || profile.kind !== 'workbuddy' || !profile.dataRoot) return [];
-  const mirror = path.join(String(profile.dataRoot), 'auth', name);
-  if (path.resolve(mirror) === path.resolve(String(target))) return [];
+  const authDir = path.join(String(profile.dataRoot), 'auth');
   try {
-    if (!fs.statSync(path.dirname(mirror)).isDirectory()) return [];
+    if (!fs.statSync(authDir).isDirectory()) return [];
   } catch (_) {
     return [];
   }
-  return [mirror];
+  const targets = [];
+  const mirror = path.join(authDir, name);
+  if (path.resolve(mirror) !== path.resolve(String(target))) targets.push(mirror);
+  // WorkBuddy 5.14.2+ 以开发调试模式启动时读取 <dataRoot>/auth/<id>-dev.info；
+  // 只要启动前已生成该文件，切号时就必须同步同一份字节过去。
+  const devFile = devAuthFilePath(profile);
+  if (devFile && path.resolve(devFile) !== path.resolve(String(target)) &&
+      !targets.some((item) => path.resolve(item) === path.resolve(devFile))) {
+    try {
+      if (fs.statSync(devFile).isFile()) targets.push(devFile);
+    } catch (_) { /* 尚未启用开发调试兼容时不创建新的登录文件 */ }
+  }
+  return targets;
 }
 
 /** 账号展示顺序保存在 profile 元数据中，不改写登录备份格式。0 表示未排序，排在末尾。 */
@@ -2093,6 +2105,19 @@ function deleteAuthFilesForUid(uid, log = () => {}) {
       } catch (e) {
         log(`[delete] 删除认证存档 ${name} 失败: ${e.message}`);
       }
+    }
+  }
+  // 5.14.2+ 的 <dataRoot>/auth 镜像（普通/开发调试登录文件）同样可能残留该账号，
+  // 不清理会在下次启动或备份扫描时把已删除账号复活。
+  for (const mirror of [normalAuthFilePath(ACTIVE_PROFILE), devAuthFilePath(ACTIVE_PROFILE)]) {
+    if (!mirror || !fs.existsSync(mirror)) continue;
+    const record = parseAuthFile(mirror);
+    if (!record || record.accountId !== uid) continue;
+    try {
+      fs.unlinkSync(mirror);
+      removed += 1;
+    } catch (e) {
+      log(`[delete] 删除认证镜像 ${path.basename(mirror)} 失败: ${e.message}`);
     }
   }
   return { removed };

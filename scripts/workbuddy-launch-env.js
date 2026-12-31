@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { needsDevDebugShim, prepareLaunchAuth } = require('./workbuddy-debug-compat.js');
 
 // Update origins differ from the billing/API host (CN uses codebuddy.cn there).
 const UPDATE_ORIGINS = Object.freeze({
@@ -9,7 +10,7 @@ const UPDATE_ORIGINS = Object.freeze({
   'workbuddy-ai': 'https://www.workbuddy.ai',
 });
 
-function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, env = process.env) {
+function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, env = process.env, options = {}) {
   const childEnv = { ...env };
   if (platform !== 'win32' || profile.customTarget || !Object.hasOwn(UPDATE_ORIGINS, profile.id)) return childEnv;
   if (!profile.dataRoot || !path.isAbsolute(profile.dataRoot) || !dataDir || !path.isAbsolute(dataDir)) {
@@ -34,6 +35,13 @@ function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, en
     TEMP: tempDir,
     TMP: tempDir,
   };
+  // WorkBuddy 5.14.2+ 在打包版剥离全部调试启动开关，只有 NODE_ENV=development
+  // 会让 isOfficeDevToolsEnabled() 放行 CDP。只对命中该版本门控的官方主程序注入，
+  // 并以开发登录文件 *-dev.info 与旧路径互为镜像（见 workbuddy-debug-compat.js）。
+  if (needsDevDebugShim(profile, options.binary)) {
+    prepareLaunchAuth(profile, options.binary, typeof options.log === 'function' ? options.log : () => {});
+    overrides.NODE_ENV = 'development';
+  }
   // Windows keys are case-insensitive. Remove aliases before adding canonical
   // names; Node otherwise passes only the first case variant to the child.
   for (const key of Object.keys(childEnv)) {

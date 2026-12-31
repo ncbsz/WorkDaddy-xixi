@@ -25,6 +25,7 @@ WorkDaddy connects to the running [WorkBuddy](https://www.workbuddy.cn/) desktop
 - **Primary account always selectable, shown, and replaceable:** the **Primary account (personalization source)** selector is always visible and shows the current primary account. Picking a primary account while in independent mode automatically switches to shared mode. If the primary account's profile is unavailable, sync falls back to the shared baseline copy without blocking the switch.
 - **Long-term memory profile sync:** the target account's `uid` is rewritten inside `RAW_JSON`, while the primary account's own file is left untouched. Backups are stored in `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`; the shared baseline snapshot is `persona\shared-memory.md`.
 - **Fixes and compatibility:** accounts that completed personalization are no longer misreported as "not set" (compatible with new clients that keep `BOOTSTRAP.md` and no longer write `onboardingCompletedAt`); the current conversation's consumed credits now update in real time; versioned main binary detection for WorkBuddy 5.12+/5.13+ is supported.
+- **WorkBuddy 5.14.2+ compatibility:** official 5.14.2 strips `--remote-debugging-port` and other debug switches at startup. WorkDaddy now launches that build in its development-debug environment so CDP injection remains available, and mirrors the development auth file (`workbuddy-desktop-dev.info`) with the regular login file so backup, account switching, and logout keep working.
 
 ---
 

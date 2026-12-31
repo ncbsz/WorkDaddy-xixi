@@ -25,6 +25,7 @@ WorkDaddy 通过 **Chrome DevTools Protocol (CDP)** 连接运行中的 [WorkBudd
 - **主账号始终可选、回显与更换**：「主账号（个性化设置来源）」选择器始终显示并回显当前主账号；在「各账号独立」模式下直接选择主账号会自动切换为「所有账号共享」。主账号档案不可用时回退到共享基准副本，不阻断切换。
 - **长期记忆档案同步**：目标账号的 `RAW_JSON` 中 `uid` 改写为目标账号，主账号自身档案不改写；备份保存在 `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`，共享基准快照为 `persona\shared-memory.md`。
 - **修复与适配**：修复已完成个性化设置的账号被误判为「未设置」（兼容新版保留 `BOOTSTRAP.md` 且无 `onboardingCompletedAt` 的账号目录）；修复当前对话消耗的积分未实时显示；适配 WorkBuddy 5.12+/5.13+ 版本化主程序识别。
+- **兼容 WorkBuddy 5.14.2+**：官方 5.14.2 起会在启动时移除 `--remote-debugging-port` 等调试开关。WorkDaddy 启动该版本时自动以开发调试环境运行以保留 CDP 注入，并把开发版登录文件（`workbuddy-desktop-dev.info`）与常规登录文件双向同步，账号备份、切换与退出登录继续生效。
 
 ---
 

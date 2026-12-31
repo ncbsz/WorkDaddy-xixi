@@ -44,6 +44,7 @@ const {
 } = require('./wallpaper-video');
 const { readClientLaunchSettings, setClientLaunchSettings, getClientLaunchArgs } = require('./client-launch-settings.js');
 const { getWorkBuddyLaunchEnv } = require('./workbuddy-launch-env.js');
+const { syncDevAuthToLegacy, devAuthFilePath } = require('./workbuddy-debug-compat.js');
 const { inspectClientTemp, requestClientTempCleanup, runPendingClientTempCleanup } = require('./client-temp.js');
 const PROBE_CLIENT_RUNNING = process.argv.includes('--probe-client-running');
 const {
@@ -601,7 +602,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.5';
-const DAEMON_BUILD_ID = 'release-1.6.5-xixi-memory-profile-sync-r3';
+const DAEMON_BUILD_ID = 'release-1.6.5-xixi-workbuddy-514-compat';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -2099,6 +2100,31 @@ if (AUTH_FILE) {
     if (!fs.existsSync(AUTH_FILE)) return;
     if (cur.mtimeMs !== prev.mtimeMs) scheduleBackup('file-change');
   });
+  // WorkBuddy 5.14.2+ 以 NODE_ENV=development 启动后会把登录刷新写入
+  // <dataRoot>/auth/workbuddy-desktop-dev.info；将其同步回固定路径，保证
+  // 备份/切号/当前账号判定始终拿到最新令牌。
+  const compatDevAuth = devAuthFilePath(PROFILE);
+  if (compatDevAuth) {
+    try { syncDevAuthToLegacy(PROFILE, log); } catch (_) {}
+    const compatDir = path.dirname(compatDevAuth);
+    const compatName = path.basename(compatDevAuth).toLowerCase();
+    try {
+      if (fs.existsSync(compatDir)) {
+        let compatTimer = null;
+        fs.watch(compatDir, (event, filename) => {
+          if (!filename || String(filename).toLowerCase() !== compatName) return;
+          if (compatTimer) clearTimeout(compatTimer);
+          compatTimer = setTimeout(() => {
+            compatTimer = null;
+            try { syncDevAuthToLegacy(PROFILE, log); } catch (_) {}
+          }, 400);
+          if (compatTimer.unref) compatTimer.unref();
+        });
+      }
+    } catch (e) {
+      log(`[compat] 无法监听开发调试登录目录: ${e.message}`);
+    }
+  }
 }
 
 /* ================= 共享长期记忆保护（WorkBuddy 周期写回空档案） ================= */
@@ -3730,7 +3756,7 @@ function relaunchWorkBuddy() {
       if (IS_WIN) await runPendingClientTempCleanup(DATA_DIR, PROFILE, {
         isStopped: () => verifiedWindowsWorkBuddyProcesses(command).length === 0,
       });
-      const childEnv = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env);
+      const childEnv = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env, { binary: command, log });
       if (environmentMode) childEnv.WORKBUDDY_REMOTE_DEBUGGING_PORT = String(port);
       if (viaLauncher) {
         // 关键：启动器要用它自己环境的 $HOME 反推真实家目录，必须还原真实 HOME
@@ -11493,6 +11519,23 @@ function handleApi(req, res) {
         if (fs.existsSync(targetAuthFile)) {
           throw new Error('删除登录文件后仍然存在');
         }
+        // 5.14.2+ 开发调试兼容：同步删除 -dev 与新的 <dataRoot>/auth 镜像，
+        // 否则重启时 prepareLaunchAuth 会从镜像把已退出的账号重新种回去。
+        try {
+          const compatProfile = typeof PROFILE !== 'undefined' ? PROFILE : null;
+          const compatPath = typeof path !== 'undefined' ? path : null;
+          if (compatProfile && compatProfile.dataRoot && compatPath) {
+            const names = compatProfile.id === 'workbuddy-ai'
+              ? ['workbuddy-desktop-ai.info', 'workbuddy-desktop-ai-dev.info']
+              : ['workbuddy-desktop.info', 'workbuddy-desktop-dev.info'];
+            const authRoot = compatPath.join(String(compatProfile.dataRoot), 'auth');
+            for (const name of names) {
+              const extra = compatPath.join(authRoot, name);
+              if (compatPath.resolve(extra) === compatPath.resolve(targetAuthFile)) continue;
+              if (fs.existsSync(extra)) fs.unlinkSync(extra);
+            }
+          }
+        } catch (_) { /* 清理镜像失败不阻断退出登录流程 */ }
         await relaunchWorkBuddy();
         relaunched = true;
         return json(res, 200, { ok: true, quit, relaunched });
