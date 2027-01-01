@@ -45,6 +45,18 @@ function clampMaxTokens(value, fallback) {
 // Upstream /v2/chat/completions accepts `reasoning_effort` (low / high / max)
 // and only enables thinking when it is sent. Map common client spellings onto
 // those three levels; return '' when thinking should stay disabled.
+// WorkBuddy's /v2/chat/completions rejects messages with role=developer
+// (upstream answers 400 code 11128 "Illegal API invocation from an unapproved
+// channel"). Clients such as pi-ai / Harness use developer for system
+// instructions on reasoning models, so normalize them to system before sending.
+function normalizeChatMessages(messages) {
+  if (!Array.isArray(messages)) return messages;
+  return messages.map((m) => {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return m;
+    return m.role === 'developer' ? Object.assign({}, m, { role: 'system' }) : m;
+  });
+}
+
 function normalizeUpstreamEffort(value) {
   const s = String(value == null ? '' : value).trim().toLowerCase();
   if (!s) return '';
@@ -1451,6 +1463,7 @@ function createModelGateway(options) {
     for (const key of copy) {
       if (body[key] !== undefined) out[key] = body[key];
     }
+    if (Array.isArray(out.messages)) out.messages = normalizeChatMessages(out.messages);
     if (out.max_tokens === undefined && body.max_completion_tokens !== undefined) out.max_tokens = body.max_completion_tokens;
     if (out.max_tokens !== undefined) out.max_tokens = clampMaxTokens(out.max_tokens, 8192);
     const effort = normalizeUpstreamEffort(body.reasoning_effort !== undefined ? body.reasoning_effort : (body.reasoning && body.reasoning.effort));
@@ -1702,6 +1715,7 @@ module.exports = {
   DEFAULT_PORT,
   MAX_OUTPUT_TOKENS,
   clampMaxTokens,
+  normalizeChatMessages,
   normalizeUpstreamEffort,
   effortFromAnthropicThinking,
   anthropicToChatRequest,

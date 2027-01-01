@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+  normalizeChatMessages,
   normalizeUpstreamEffort,
   effortFromAnthropicThinking,
   anthropicToChatRequest,
@@ -267,12 +268,32 @@ test('reasoning effort maps Anthropic thinking, Codex reasoning and OpenAI reaso
   assert.equal(responsesNone.chatBody.reasoning_effort, undefined);
 });
 
+test('normalizeChatMessages rewrites developer role to system and keeps other messages intact', () => {
+  const input = [
+    { role: 'developer', content: 'be brief' },
+    { role: 'user', content: 'hi' },
+    { role: 'assistant', content: null, tool_calls: [] },
+  ];
+  const out = normalizeChatMessages(input);
+  assert.equal(out[0].role, 'system');
+  assert.equal(out[0].content, 'be brief');
+  assert.equal(out[1], input[1]);
+  assert.equal(out[2], input[2]);
+  assert.equal(input[0].role, 'developer');
+  assert.equal(normalizeChatMessages('not-an-array'), 'not-an-array');
+});
+
 test('gateway end-to-end with a mock upstream', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-gw-'));
   const calls = [];
   const mockFetch = async (url, options) => {
     const body = JSON.parse(options.body);
     calls.push({ url, options, body });
+    if (Array.isArray(body.messages) && body.messages.some((m) => m && m.role === 'developer')) {
+      return new Response(JSON.stringify({ code: 11128, msg: 'Illegal API invocation from an unapproved channel' }), {
+        status: 400, headers: { 'content-type': 'application/json' },
+      });
+    }
     if (Array.isArray(body.messages) && body.messages.some((m) => m.role === 'user' && m.content === 'rate-limit-me')) {
       return new Response(JSON.stringify({ code: 429, msg: 'too many requests' }), {
         status: 429, headers: { 'content-type': 'application/json' },
@@ -324,10 +345,14 @@ test('gateway end-to-end with a mock upstream', async () => {
     }).then((r) => r.json());
     assert.equal(anthropicModels.data[0].type, 'model');
 
-    // 3) OpenAI 非流式：上游只收流式，网关聚合后返回 chat.completion。
+    // 3) OpenAI 非流式：上游只收流式，网关聚合后返回 chat.completion；
+    //    developer 角色会被规范化为 system（上游对 developer 返回 400 / 11128）。
     const chatRes = await fetch(base + '/v1/chat/completions', {
       method: 'POST', headers: jsonHeaders,
-      body: JSON.stringify({ model: 'deepseek-v4.1-flash', messages: [{ role: 'user', content: 'ping' }] }),
+      body: JSON.stringify({
+        model: 'deepseek-v4.1-flash',
+        messages: [{ role: 'developer', content: 'be brief' }, { role: 'user', content: 'ping' }],
+      }),
     });
     const chatJson = await chatRes.json();
     assert.equal(chatRes.status, 200);
@@ -340,6 +365,9 @@ test('gateway end-to-end with a mock upstream', async () => {
     assert.equal(lastCall.options.headers['x-ide-type'], 'WorkBuddy');
     assert.equal(lastCall.body.stream, true);
     assert.equal(lastCall.body.reasoning_effort, undefined);
+    assert.equal(lastCall.body.messages[0].role, 'system');
+    assert.equal(lastCall.body.messages[0].content, 'be brief');
+    assert.equal(lastCall.body.messages[1].role, 'user');
 
     // 4) OpenAI 流式 + 未知 claude 模型名回落到默认模型。
     const streamRes = await fetch(base + '/v1/chat/completions', {
