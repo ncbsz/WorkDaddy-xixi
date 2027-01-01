@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code and Codex.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex or other compatible clients. Resetting the key invalidates the old key immediately.',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '最近请求': 'Recent requests', '暂无请求': 'No requests yet', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code and Codex.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex or other compatible clients. Resetting the key invalidates the old key immediately.',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -12074,32 +12074,57 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '</div></div>';
     }
 
+    function gatewayStatsText(d) {
+      var stats = (d && d.stats) || {};
+      return t('今日请求') + ' ' + (Number(stats.today) || 0) + ' · ' + t('累计请求') + ' ' + (Number(stats.total) || 0) + ' · ' + t('处理中') + ' ' + (Number(stats.active) || 0);
+    }
+
+    function gatewayRecentHtml(d) {
+      var stats = (d && d.stats) || {};
+      var recent = Array.isArray(stats.recent) ? stats.recent : [];
+      if (!recent.length) return '<div class="wbs-gw-recent-empty">' + esc(t('暂无请求')) + '</div>';
+      return recent.slice(0, 10).map(function (item) {
+        var when = '';
+        try {
+          var dt = new Date(item && item.at);
+          when = isNaN(dt.getTime()) ? '' : dt.toTimeString().slice(0, 8);
+        } catch (_) {}
+        var ok = Number(item && item.status) === 200;
+        var bits = [when, String((item && item.endpoint) || ''), String((item && item.model) || ''), String((item && item.status) || ''), (Number(item && item.ms) || 0) + 'ms'];
+        if (Number(item && item.inputTokens) || Number(item && item.outputTokens)) {
+          bits.push((Number(item && item.inputTokens) || 0) + '/' + (Number(item && item.outputTokens) || 0));
+        }
+        return '<div class="wbs-gw-recent-row' + (ok ? '' : ' is-error') + '">' + esc(bits.join(' · ')) +
+          (item && item.error ? '<div class="wbs-gw-recent-err">' + esc(String(item.error)) + '</div>' : '') + '</div>';
+      }).join('');
+    }
+
     function renderGatewayModal() {
       var body = modelsPane && modelsPane.querySelector('#wbs-gw-body');
       if (!body) return;
       var d = gatewayUiState.data;
       if (!d) {
+        body.removeAttribute('data-rendered');
         body.innerHTML = '<div class="wbs-gw-hint">' + esc(gatewayUiState.error || t('加载中…')) + '</div>';
         return;
       }
       var key = String(d.apiKey || '');
       var masked = key ? key.slice(0, 6) + '••••••••' + key.slice(-4) : '-';
       var shownKey = gatewayUiState.showKey ? (key || '-') : masked;
-      var stats = d.stats || {};
-      var today = Number(stats.today) || 0;
-      var total = Number(stats.total) || 0;
-      var active = Number(stats.active) || 0;
       body.innerHTML =
         '<div class="wbs-gw-field"><span class="wbs-gw-k">' + esc(t('OpenAI 接口地址')) + '</span><code class="wbs-gw-v">' + esc(d.openaiBaseUrl || '-') + '</code><button type="button" class="wbs-modal-btn" data-gw-copy="openai">' + esc(t('复制地址')) + '</button></div>' +
         '<div class="wbs-gw-field"><span class="wbs-gw-k">' + esc(t('Anthropic 接口地址')) + '</span><code class="wbs-gw-v">' + esc(d.anthropicBaseUrl || '-') + '</code><button type="button" class="wbs-modal-btn" data-gw-copy="anthropic">' + esc(t('复制地址')) + '</button></div>' +
         '<div class="wbs-gw-field"><span class="wbs-gw-k">API Key</span><code class="wbs-gw-v" id="wbs-gw-key">' + esc(shownKey) + '</code><button type="button" class="wbs-modal-btn" data-gw-act="toggle-key">' + esc(t(gatewayUiState.showKey ? '隐藏' : '显示')) + '</button><button type="button" class="wbs-modal-btn" data-gw-act="copy-key">' + esc(t('复制 Key')) + '</button></div>' +
         '<div class="wbs-gw-field"><span class="wbs-gw-k">' + esc(t('默认模型')) + '</span><code class="wbs-gw-v">' + esc(d.defaultModel || '') + '</code></div>' +
         '<div class="wbs-gw-field"><span class="wbs-gw-k">' + esc(t('网关状态')) + '</span><label class="wbs-gw-switch"><input type="checkbox" id="wbs-gw-enabled"' + (d.enabled ? ' checked' : '') + '><span>' + esc(t('开启本地 API')) + '</span></label><span class="wbs-gw-inline">' + esc(d.running ? t('运行中') : t('未开启')) + '</span></div>' +
-        '<div class="wbs-gw-stats">' + esc(t('今日请求')) + ' ' + today + ' · ' + esc(t('累计请求')) + ' ' + total + ' · ' + esc(t('处理中')) + ' ' + active + '</div>' +
+        '<div class="wbs-gw-stats" id="wbs-gw-stats">' + esc(gatewayStatsText(d)) + '</div>' +
+        '<div class="wbs-gw-recent-head">' + esc(t('最近请求')) + '</div>' +
+        '<div class="wbs-gw-recent" id="wbs-gw-recent">' + gatewayRecentHtml(d) + '</div>' +
         '<div class="wbs-gw-actions"><button type="button" class="wbs-modal-btn wbs-gw-reset" data-gw-act="reset">' + esc(t(gatewayUiState.resetArmed ? '确认重置' : '重置 Key')) + '</button></div>' +
         '<div class="wbs-gw-hint">' + esc(t('把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex 等工具。')) + '</div>' +
         '<div class="wbs-gw-hint">' + esc(t('仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。')) + '</div>' +
         '<div class="wbs-gw-hint">' + esc(t('Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex 或其他兼容客户端；重置 Key 后旧 Key 立即失效。')) + '</div>';
+      body.setAttribute('data-rendered', '1');
     }
 
     function copyGatewayValue(value) {
@@ -12114,8 +12139,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (stateEl) {
         if (!d) stateEl.textContent = gatewayUiState.error || t('加载中…');
         else if (!d.enabled) stateEl.textContent = t('已关闭');
-        else if (d.running) stateEl.textContent = t('运行中') + ' · ' + (d.baseUrl || '');
-        else stateEl.textContent = t('未开启');
+        else if (d.running) {
+          var today = Number(d.stats && d.stats.today) || 0;
+          stateEl.textContent = t('运行中') + ' · ' + (d.baseUrl || '') + (today > 0 ? ' · ' + t('今日请求') + ' ' + today : '');
+        } else stateEl.textContent = t('未开启');
+      }
+      if (!gatewayUiState.modalOpen) return;
+      var body = modelsPane.querySelector('#wbs-gw-body');
+      if (body && d && body.getAttribute('data-rendered') === '1') {
+        var statsEl = body.querySelector('#wbs-gw-stats');
+        var recentEl = body.querySelector('#wbs-gw-recent');
+        if (statsEl && recentEl) {
+          statsEl.textContent = gatewayStatsText(d);
+          recentEl.innerHTML = gatewayRecentHtml(d);
+          return;
+        }
       }
       renderGatewayModal();
     }
@@ -12141,10 +12179,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var modal = modelsPane.querySelector('#wbs-gw-modal');
       var closeBtn = modelsPane.querySelector('#wbs-gw-close');
       if (!modal) return;
+      var pollTimer = null;
+      var stopPolling = function () {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      };
+      var startPolling = function () {
+        if (pollTimer) return;
+        pollTimer = setInterval(function () {
+          if (!gatewayUiState.modalOpen) { stopPolling(); return; }
+          loadGatewayStatus();
+        }, 2000);
+      };
       var closeModal = function () {
         gatewayUiState.modalOpen = false;
         gatewayUiState.showKey = false;
         gatewayUiState.resetArmed = false;
+        stopPolling();
         modal.style.display = 'none';
       };
       if (manage) manage.onclick = function () {
@@ -12153,7 +12203,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         gatewayUiState.resetArmed = false;
         modal.style.display = '';
         renderGatewayModal();
-        if (gatewayUiState.data) updateGatewayUi(); else loadGatewayStatus();
+        loadGatewayStatus();
+        startPolling();
       };
       if (closeBtn) closeBtn.onclick = closeModal;
       modal.addEventListener('click', function (event) {
@@ -21274,6 +21325,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-gw-stats{font-size:12px;color:var(--wb-color-text-secondary,#666)}',
     '.wbs-gw-actions{display:flex;gap:8px}',
     '.wbs-gw-hint{font-size:11px;line-height:1.6;color:var(--wb-color-text-secondary,#666);overflow-wrap:anywhere}',
+    '.wbs-gw-recent-head{font-size:12px;color:var(--wb-color-text-secondary,#666);margin-top:2px}',
+    '.wbs-gw-recent{display:flex;flex-direction:column;gap:2px;max-height:120px;overflow-y:auto;border:1px solid var(--wb-border-subtle,#f0f0f0);border-radius:8px;padding:4px 6px}',
+    '.wbs-gw-recent-row{font-size:11px;line-height:1.5;color:var(--wb-color-text-secondary,#666);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}',
+    '.wbs-gw-recent-row.is-error{color:var(--wb-color-danger,#d4380d)}',
+    '.wbs-gw-recent-err{font-size:11px;color:var(--wb-color-danger,#d4380d);font-family:inherit}',
+    '.wbs-gw-recent-empty{font-size:11px;color:var(--wb-color-text-secondary,#666)}',
     '.wbs-group-badge{background:var(--wb-bg-tertiary,#f5f5f5);color:var(--wb-color-text-secondary,#666)}',
     '.wbs-account-group-input{width:96px;min-width:0;margin-left:auto;padding:3px 6px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:6px;background:var(--wb-bg-secondary,#fff);color:var(--wb-color-text-primary,#1f1f1f);font:inherit;font-size:11px}',
     '.wbs-account-group-input::placeholder{color:var(--wb-color-text-secondary,#999)}',
