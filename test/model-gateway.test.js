@@ -380,6 +380,25 @@ test('gateway end-to-end with a mock upstream', async () => {
     assert.ok(stat.stats.total >= 7, 'expected at least 7 recorded requests, got ' + stat.stats.total);
     assert.ok(stat.stats.byEndpoint['/v1/messages'] >= 3);
     assert.ok(stat.stats.recent.length > 0);
+    const recentChat = stat.stats.recent.find((x) => x.endpoint === '/v1/chat/completions' && !x.stream && x.status === 200);
+    assert.ok(recentChat && recentChat.upstreamModel === 'deepseek-v4.1-flash-free', JSON.stringify(recentChat));
+
+    // 11b) 配置（含 API Key）首次启动即落盘，重建实例后 Key 保持不变。
+    const cfgFile = path.join(dir, 'model-gateway.json');
+    assert.ok(fs.existsSync(cfgFile), 'config file should be written on first start');
+    assert.equal(JSON.parse(fs.readFileSync(cfgFile, 'utf8')).apiKey, key);
+    const gwReload = createModelGateway({
+      dataDir: dir,
+      apiHost: 'https://api.example.test',
+      getAccessToken: () => ({ token: 'tok_test', uid: 'u1' }),
+      listModels: () => [],
+      fetchImpl: mockFetch,
+      port: 0,
+      log: () => {},
+    });
+    const reloaded = await gwReload.start();
+    await gwReload.stop();
+    assert.equal(reloaded.apiKey, key);
 
     // 12) 重置 Key 后旧 Key 失效、新 Key 可用。
     const reset = await gw.resetKey();

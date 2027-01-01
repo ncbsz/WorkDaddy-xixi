@@ -12090,7 +12090,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           when = isNaN(dt.getTime()) ? '' : dt.toTimeString().slice(0, 8);
         } catch (_) {}
         var ok = Number(item && item.status) === 200;
-        var bits = [when, String((item && item.endpoint) || ''), String((item && item.model) || ''), String((item && item.status) || ''), (Number(item && item.ms) || 0) + 'ms'];
+        var modelName = String((item && item.model) || '');
+        var upstreamModel = String((item && item.upstreamModel) || '');
+        if (upstreamModel && upstreamModel !== modelName) modelName = (modelName ? modelName + ' → ' : '') + upstreamModel;
+        var bits = [when, String((item && item.endpoint) || ''), modelName, String((item && item.status) || ''), (Number(item && item.ms) || 0) + 'ms'];
         if (Number(item && item.inputTokens) || Number(item && item.outputTokens)) {
           bits.push((Number(item && item.inputTokens) || 0) + '/' + (Number(item && item.outputTokens) || 0));
         }

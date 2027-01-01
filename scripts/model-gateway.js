@@ -1073,9 +1073,13 @@ function createModelGateway(options) {
 
   function loadConfig() {
     let raw = null;
-    try { raw = JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch (_) {}
-    const cfg = Object.assign(defaultConfig(), raw && typeof raw === 'object' ? raw : {});
-    let dirty = false;
+    let loaded = false;
+    try {
+      raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+      loaded = !!(raw && typeof raw === 'object');
+    } catch (_) {}
+    const cfg = Object.assign(defaultConfig(), loaded ? raw : {});
+    let dirty = !loaded;
     if (!cfg.apiKey || typeof cfg.apiKey !== 'string' || cfg.apiKey.length < 16) { cfg.apiKey = newApiKey(); dirty = true; }
     if (!Number.isFinite(Number(cfg.port)) || Number(cfg.port) < 1024 || Number(cfg.port) > 65535) { cfg.port = DEFAULT_PORT; dirty = true; }
     if (typeof cfg.defaultModel !== 'string' || !cfg.defaultModel.trim()) { cfg.defaultModel = options.defaultModel || DEFAULT_UPSTREAM_MODEL; dirty = true; }
@@ -1190,6 +1194,7 @@ function createModelGateway(options) {
       at: new Date().toISOString(),
       endpoint,
       model: entry.model || '',
+      upstreamModel: entry.upstreamModel || '',
       stream: !!entry.stream,
       status: entry.status,
       ms: entry.ms,
@@ -1205,13 +1210,14 @@ function createModelGateway(options) {
     const started = Date.now();
     stats.active += 1;
     let recorded = false;
+    let upstreamModel = '';
     const finishRecord = (status, usage, error) => {
       if (recorded) return;
       recorded = true;
       stats.active = Math.max(0, stats.active - 1);
       const u = usage ? normalizeUsage(usage) : { prompt_tokens: 0, completion_tokens: 0 };
       recordRequest({
-        endpoint, model: echoModel, stream, status, ms: Date.now() - started,
+        endpoint, model: echoModel, upstreamModel, stream, status, ms: Date.now() - started,
         inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens, error,
       });
     };
@@ -1260,6 +1266,9 @@ function createModelGateway(options) {
 
       let usage = null;
       let upstreamError = '';
+      const noteUpstreamModel = (chunk) => {
+        if (!upstreamModel && chunk && typeof chunk.model === 'string' && chunk.model) upstreamModel = chunk.model;
+      };
       try {
         if (mode === 'openai') {
           if (stream) {
@@ -1271,6 +1280,7 @@ function createModelGateway(options) {
               if (parsed.done) { sawDone = true; writeSseData(res, '[DONE]'); break; }
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.usage) usage = chunk.usage;
               if (chunk.error && !chunk.choices) { upstreamError = String(chunk.error.message || chunk.error); }
               if (echoModel) chunk.model = echoModel;
@@ -1287,6 +1297,7 @@ function createModelGateway(options) {
               if (!parsed || parsed.done) continue;
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.error && !chunk.choices) upstreamError = String(chunk.error.message || chunk.error);
               aggregator.onChunk(chunk);
             }
@@ -1314,6 +1325,7 @@ function createModelGateway(options) {
               if (parsed.done) break;
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.error && !chunk.choices) { upstreamError = String(chunk.error.message || chunk.error); break; }
               translator.onChunk(chunk);
             }
@@ -1329,6 +1341,7 @@ function createModelGateway(options) {
               if (!parsed || parsed.done) continue;
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.error && !chunk.choices) upstreamError = String(chunk.error.message || chunk.error);
               aggregator.onChunk(chunk);
             }
@@ -1354,6 +1367,7 @@ function createModelGateway(options) {
               if (parsed.done) break;
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.error && !chunk.choices) { upstreamError = String(chunk.error.message || chunk.error); break; }
               translator.onChunk(chunk);
             }
@@ -1369,6 +1383,7 @@ function createModelGateway(options) {
               if (!parsed || parsed.done) continue;
               const chunk = parsed.chunk;
               if (!chunk || typeof chunk !== 'object') continue;
+              noteUpstreamModel(chunk);
               if (chunk.error && !chunk.choices) upstreamError = String(chunk.error.message || chunk.error);
               aggregator.onChunk(chunk);
             }
