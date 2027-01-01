@@ -44,7 +44,7 @@ test('public copy rate excludes queue time, updates during work and freezes afte
   const source = fs.readFileSync(path.join(__dirname, '../scripts/daemon.js'), 'utf8');
   let now = 4000;
   const ctx = { Date: { now: () => now } };
-  vm.runInNewContext(source.slice(source.indexOf('function estimateAutoCopyRemainingSeconds('), source.indexOf('function activeAutoCopyJob(')), ctx);
+  vm.runInNewContext(source.slice(source.indexOf('function publicAutoCopyJob('), source.indexOf('function activeAutoCopyJob(')), ctx);
   const job = { status: 'running', startedAt: 1000, copyStartedAt: 3000, copiedBytes: 1024 * 1024, processedBytes: 2 * 1024 * 1024, totalBytes: 4 * 1024 * 1024, finishedAt: null };
   assert.equal(ctx.publicAutoCopyJob(job).averageBytesPerSecond, 1024 * 1024);
   now = 5000; assert.equal(ctx.publicAutoCopyJob(job).averageBytesPerSecond, 512 * 1024);
@@ -54,27 +54,28 @@ test('public copy rate excludes queue time, updates during work and freezes afte
   assert.equal(ctx.publicAutoCopyJob({ status: 'queued', copiedBytes: 0 }).averageBytesPerSecond, null);
 });
 
-test('public copy job estimates remaining seconds from session and byte progress', () => {
+test('auto copy duration is estimated up front from plan sizes and learned throughput', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../scripts/daemon.js'), 'utf8');
-  let now = 4000;
-  const ctx = { Date: { now: () => now } };
-  vm.runInNewContext(source.slice(source.indexOf('function estimateAutoCopyRemainingSeconds('), source.indexOf('function activeAutoCopyJob(')), ctx);
-  const job = {
-    status: 'running', startedAt: 1000, copyStartedAt: 3000, total: 4, processed: 1,
-    copiedBytes: 1024 * 1024, processedBytes: 1024 * 1024, totalBytes: 4 * 1024 * 1024, finishedAt: null,
+  const ctx = {
+    PROFILE: { dataRoot: 'fixture-root' },
+    sessionSync: {
+      readSessionSizes: async (root, ids) => new Map(ids.map((id, index) => [id, (index + 1) * 100 * 1024 * 1024])),
+    },
   };
-  assert.equal(ctx.publicAutoCopyJob(job).estimatedRemainingSeconds, 3);
-  now = 5000;
-  assert.equal(ctx.publicAutoCopyJob(job).estimatedRemainingSeconds, 6);
-  now = 2000;
-  const single = { status: 'running', copyStartedAt: 1000, total: 1, processed: 0, copiedBytes: 1024 * 1024, totalBytes: 4 * 1024 * 1024 };
-  assert.equal(ctx.publicAutoCopyJob(single).estimatedRemainingSeconds, 3);
-  const mixed = { status: 'running', copyStartedAt: 1000, total: 10, processed: 8, copiedBytes: 1024 * 1024, totalBytes: 100 * 1024 * 1024 };
-  assert.equal(ctx.publicAutoCopyJob(mixed).estimatedRemainingSeconds, 99);
-  now = 4000;
-  assert.equal(ctx.publicAutoCopyJob({ ...job, status: 'queued' }).estimatedRemainingSeconds, null);
-  assert.equal(ctx.publicAutoCopyJob({ ...job, copyStartedAt: 3900, total: 1, processed: 0, copiedBytes: 0 }).estimatedRemainingSeconds, null);
-  assert.equal(ctx.publicAutoCopyJob({ ...job, status: 'done', finishedAt: 5000 }).estimatedRemainingSeconds, null);
+  vm.runInNewContext(source.slice(source.indexOf('const AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND'), source.indexOf('function publicAutoCopyJob(')), ctx);
+  const totalBytes = await ctx.estimateAutoCopyPlanBytes([{ id: 'a' }, { id: 'b' }]);
+  assert.equal(totalBytes, 300 * 1024 * 1024);
+  assert.equal(ctx.estimateAutoCopyTotalSeconds(totalBytes, 6 * 1024 * 1024), 50);
+  assert.equal(ctx.estimateAutoCopyTotalSeconds(0, 6 * 1024 * 1024), null);
+  assert.equal(ctx.estimateAutoCopyTotalSeconds(1024, 0), null);
+  // Mapping hints are used only when the metadata size scan is unavailable.
+  ctx.sessionSync.readSessionSizes = async () => { throw Error('scan failed'); };
+  assert.equal(await ctx.estimateAutoCopyPlanBytes([{ id: 'a', estimatedBytes: 100 }, { id: 'b' }]), 200);
+
+  const publicCtx = {};
+  vm.runInNewContext(source.slice(source.indexOf('function publicAutoCopyJob('), source.indexOf('function activeAutoCopyJob(')), publicCtx);
+  assert.equal(publicCtx.publicAutoCopyJob({ status: 'running', estimatedTotalSeconds: 150 }).estimatedTotalSeconds, 150);
+  assert.equal(publicCtx.publicAutoCopyJob({ status: 'queued', estimatedTotalSeconds: null }).estimatedTotalSeconds, null);
 });
 
 test('copy notice omits transfer byte details', () => {
@@ -93,19 +94,19 @@ test('copy notice omits transfer byte details', () => {
   assert.equal(ctx.sessionCopyTransferText({ processedBytes: 0, averageBytesPerSecond: null }), '');
 });
 
-test('session sync progress shows an estimated remaining time', () => {
+test('session sync progress shows the up-front duration estimate', () => {
   const source = fs.readFileSync(path.join(__dirname, '../scripts/inject.js'), 'utf8');
   assert.match(source, /function sessionCopyEtaText\(job\)/);
-  assert.match(source, /estimatedRemainingSeconds/);
+  assert.match(source, /estimatedTotalSeconds/);
   assert.match(source, /' · ' \+ etaText/);
   const ctx = {};
   vm.runInNewContext(source.slice(source.indexOf('    function sessionCopyEtaText('), source.indexOf('    function sessionCopySizeText(')), ctx);
-  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedRemainingSeconds: 45 }), '预计剩余 45 秒');
-  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedRemainingSeconds: 125 }), '预计剩余 2 分 5 秒');
-  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedRemainingSeconds: null }), '剩余时间计算中');
-  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedRemainingSeconds: 3720 }), '预计剩余 1 小时 2 分');
-  assert.equal(ctx.sessionCopyEtaText({ status: 'queued', estimatedRemainingSeconds: 10 }), '');
-  assert.equal(ctx.sessionCopyEtaText({ status: 'done', estimatedRemainingSeconds: 0 }), '');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedTotalSeconds: 45 }), '预计约需 45 秒');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedTotalSeconds: 125 }), '预计约需 2 分 5 秒');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedTotalSeconds: null }), '剩余时间计算中');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'running', estimatedTotalSeconds: 3720 }), '预计约需 1 小时 2 分');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'queued', estimatedTotalSeconds: 10 }), '');
+  assert.equal(ctx.sessionCopyEtaText({ status: 'done', estimatedTotalSeconds: 0 }), '');
 });
 
 test('copy notice groups copied and failed titles with counts and skips skipped rows', () => {

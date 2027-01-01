@@ -679,7 +679,7 @@ test('mixed sync jobs continue after divergence and report every result', async 
   const job = ctx.startAutoCopyJob('one', 'two', []);
   await ctx.autoCopyQueue[0].run();
   assert.equal(job.processed, 4);
-  assert.equal(sizeReads, 0);
+  assert.equal(sizeReads, 1, 'upfront ETA scans plan sizes once, not once per session');
   assert.equal(job.copiedBytes, 123456);
   assert.equal(job.conflicts, 1); assert.equal(job.copied, 1); assert.equal(job.skipped, 1); assert.equal(job.failedItems, 1);
   assert.equal(job.details[1].branched, true);

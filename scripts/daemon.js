@@ -602,7 +602,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.6';
-const DAEMON_BUILD_ID = 'release-1.6.6-xixi-session-sync-eta';
+const DAEMON_BUILD_ID = 'release-1.6.6-xixi-session-sync-eta2';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -6972,6 +6972,7 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     copiedBytes: 0,
     processedBytes: 0,
     totalBytes: null,
+    estimatedTotalSeconds: null,
     copyStartedAt: null,
     startedAt: Date.now(),
     finishedAt: null,
@@ -6992,15 +6993,13 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     if (job.openSessionId && !job.plan.some((row) => String(row && row.id || '') === job.openSessionId)) {
       job.openSessionTargetId = resolveAutoCopyTargetId(sourceUid, targetUid, job.openSessionId);
     }
-    // Each source snapshot already computes its byte total. Avoid a separate
-    // full directory walk here: the old pre-scan doubled metadata I/O before
-    // the per-session snapshot pass, especially on Windows with many files.
-    // Plan rows may carry a persisted mapping size hint for an advisory ETA;
-    // only use it when every planned row has one so partial totals never
-    // understate the remaining work.
-    const sizeHints = job.plan.map((row) => Number(row && row.estimatedBytes));
-    job.totalBytes = job.plan.length && sizeHints.every((value) => Number.isFinite(value) && value > 0)
-      ? sizeHints.reduce((sum, value) => sum + value, 0) : null;
+    // Estimate the whole job up front so the UI can show a duration before the
+    // first byte is copied. readSessionSizes only walks metadata for this
+    // plan's session ids and shares the exact same scope/skip rules as snapshots.
+    job.totalBytes = await estimateAutoCopyPlanBytes(job.plan);
+    job.estimatedTotalSeconds = job.totalBytes > 0
+      ? estimateAutoCopyTotalSeconds(job.totalBytes, loadAutoCopyEtaStats().bytesPerSecond)
+      : null;
     // Session snapshots are independent across lineages. A small worker pool
     // prevents hundreds of "already equal" sessions from serialising all
     // directory metadata I/O, while keeping the disk pressure bounded on
@@ -7124,6 +7123,10 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     job.details = job.details.filter(Boolean);
     job.status = job.conflicts ? 'conflict' : (job.failed || job.partial ? 'partial' : 'done');
     job.finishedAt = Date.now();
+    if (job.copyStartedAt != null) {
+      const workBytes = job.totalBytes > 0 ? job.totalBytes : job.processedBytes;
+      noteAutoCopyEtaSample(workBytes, job.finishedAt - job.copyStartedAt);
+    }
     log(`[sessions-auto-copy] ${sourceUid} -> ${targetUid} 完成 total=${job.total} copied=${job.copied} skipped=${job.skipped} partial=${job.partial} conflicts=${job.conflicts} failed=${job.failed}`);
     const cleanup = setTimeout(() => autoCopyJobs.delete(id), 30 * 60 * 1000);
     if (cleanup.unref) cleanup.unref();
@@ -7183,35 +7186,92 @@ async function refreshCopiedSessionList(job) {
   return refreshWorkBuddySessionList(job.targetUid, 'sessions-auto-copy');
 }
 
-function estimateAutoCopyRemainingSeconds(job, now = Date.now()) {
-  if (!job || job.status !== 'running' || job.copyStartedAt == null) return null;
-  const total = Math.max(0, Number(job.total) || 0);
-  if (!total) return null;
-  const processed = Math.min(total, Math.max(0, Number(job.processed) || 0));
-  if (processed >= total) return 0;
-  const elapsedMs = Math.max(0, (Number(now) || Date.now()) - Number(job.copyStartedAt));
-  // Very early samples jump wildly; wait briefly before showing a countdown.
-  if (elapsedMs < 500) return null;
-  let estimateMs = null;
-  if (processed > 0) estimateMs = elapsedMs * (total - processed) / processed;
-  // Byte progress covers the long tail of a single large session while
-  // completed-session count covers many tiny no-op checks. Keep the larger
-  // estimate so the UI does not promise an early finish before remaining I/O.
-  const copiedBytes = Number(job.copiedBytes);
-  const totalBytes = Number(job.totalBytes);
-  if (Number.isFinite(copiedBytes) && copiedBytes > 0 && Number.isFinite(totalBytes) && totalBytes > copiedBytes) {
-    const byteEstimateMs = elapsedMs * (totalBytes - copiedBytes) / copiedBytes;
-    estimateMs = estimateMs == null ? byteEstimateMs : Math.max(estimateMs, byteEstimateMs);
+const AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND = 6 * 1024 * 1024;
+const AUTO_COPY_ETA_STATS_FILE = 'session-sync-eta.json';
+
+function loadAutoCopyEtaStats() {
+  try {
+    if (typeof DATA_DIR === 'undefined' || !DATA_DIR || typeof fs === 'undefined' || typeof path === 'undefined') {
+      return { bytesPerSecond: AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND, sample: false };
+    }
+    const file = path.join(DATA_DIR, AUTO_COPY_ETA_STATS_FILE);
+    if (!fs.existsSync(file)) return { bytesPerSecond: AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND, sample: false };
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const rate = Number(data && data.bytesPerSecond);
+    if (Number.isFinite(rate) && rate >= 256 * 1024 && rate <= 1024 * 1024 * 1024) {
+      return { bytesPerSecond: rate, sample: true };
+    }
+  } catch (_) {}
+  return { bytesPerSecond: AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND, sample: false };
+}
+
+function saveAutoCopyEtaStats(bytesPerSecond, durationMs, totalBytes) {
+  try {
+    if (typeof DATA_DIR === 'undefined' || !DATA_DIR || typeof fs === 'undefined' || typeof path === 'undefined') return;
+    const file = path.join(DATA_DIR, AUTO_COPY_ETA_STATS_FILE);
+    const temp = file + '.tmp-' + process.pid;
+    fs.writeFileSync(temp, JSON.stringify({
+      version: 1,
+      bytesPerSecond: Math.round(bytesPerSecond),
+      lastDurationMs: Math.round(durationMs),
+      lastTotalBytes: Math.round(totalBytes),
+      updatedAt: Date.now(),
+    }), 'utf8');
+    fs.renameSync(temp, file);
+  } catch (_) {}
+}
+
+function noteAutoCopyEtaSample(workBytes, elapsedMs) {
+  const bytes = Number(workBytes);
+  const ms = Number(elapsedMs);
+  if (!(bytes > 0) || !(ms >= 200) || !Number.isFinite(bytes) || !Number.isFinite(ms)) return;
+  const rate = Math.min(1024 * 1024 * 1024, Math.max(256 * 1024, bytes * 1000 / ms));
+  const stats = loadAutoCopyEtaStats();
+  const blended = stats.sample ? stats.bytesPerSecond * 0.5 + rate * 0.5 : rate;
+  saveAutoCopyEtaStats(blended, ms, bytes);
+}
+
+function estimateAutoCopyTotalSeconds(totalBytes, bytesPerSecond) {
+  const total = Number(totalBytes);
+  const rate = Number(bytesPerSecond);
+  if (!(total > 0) || !(rate > 0) || !Number.isFinite(total) || !Number.isFinite(rate)) return null;
+  return Math.max(1, Math.ceil(total / rate));
+}
+
+async function estimateAutoCopyPlanBytes(plan) {
+  const rows = Array.isArray(plan) ? plan : [];
+  if (!rows.length) return 0;
+  const ids = rows.map((row) => String(row && row.id || ''));
+  if (ids.every(Boolean) && typeof sessionSync !== 'undefined' && sessionSync &&
+      typeof sessionSync.readSessionSizes === 'function' &&
+      typeof PROFILE !== 'undefined' && PROFILE && PROFILE.dataRoot) {
+    try {
+      const sizes = await sessionSync.readSessionSizes(PROFILE.dataRoot, ids);
+      let total = 0;
+      let complete = true;
+      for (const id of ids) {
+        const size = Number(sizes && typeof sizes.get === 'function' ? sizes.get(id) : null);
+        if (!Number.isFinite(size) || size < 0) { complete = false; break; }
+        total += size;
+      }
+      if (complete) return total;
+    } catch (_) {}
   }
-  if (estimateMs == null || !Number.isFinite(estimateMs)) return null;
-  return Math.max(1, Math.ceil(estimateMs / 1000));
+  const hints = rows.map((row) => Number(row && row.estimatedBytes)).filter((value) => Number.isFinite(value) && value > 0);
+  if (!hints.length) return null;
+  const average = hints.reduce((sum, value) => sum + value, 0) / hints.length;
+  let total = 0;
+  for (const row of rows) {
+    const hint = Number(row && row.estimatedBytes);
+    total += Number.isFinite(hint) && hint > 0 ? hint : average;
+  }
+  return Math.max(0, total);
 }
 
 function publicAutoCopyJob(job) {
   if (!job) return null;
-  const now = Date.now();
   const copiedBytes = typeof job.copiedBytes === 'number' && Number.isFinite(job.copiedBytes) ? Math.max(0, job.copiedBytes) : null;
-  const elapsedMs = job.copyStartedAt == null ? 0 : Math.max(0, (job.finishedAt == null ? now : job.finishedAt) - job.copyStartedAt);
+  const elapsedMs = job.copyStartedAt == null ? 0 : Math.max(0, (job.finishedAt == null ? Date.now() : job.finishedAt) - job.copyStartedAt);
   return {
     id: job.id,
     status: job.status,
@@ -7222,7 +7282,8 @@ function publicAutoCopyJob(job) {
     processedBytes: typeof job.processedBytes === 'number' ? Math.max(0, job.processedBytes) : null,
     totalBytes: typeof job.totalBytes === 'number' && Number.isFinite(job.totalBytes) ? Math.max(0, job.totalBytes) : null,
     averageBytesPerSecond: copiedBytes == null || !elapsedMs ? null : Math.round(copiedBytes * 1000 / elapsedMs),
-    estimatedRemainingSeconds: estimateAutoCopyRemainingSeconds(job, now),
+    estimatedTotalSeconds: typeof job.estimatedTotalSeconds === 'number' && Number.isFinite(job.estimatedTotalSeconds)
+      ? Math.max(1, Math.ceil(job.estimatedTotalSeconds)) : null,
     skipped: job.skipped,
     partial: job.partial,
     failed: job.failed,

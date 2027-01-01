@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -18409,15 +18409,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function sessionCopyEtaText(job) {
       if (!job || job.status !== 'running') return '';
-      var seconds = job.estimatedRemainingSeconds;
+      var seconds = job.estimatedTotalSeconds;
       if (seconds === null || typeof seconds === 'undefined' || !isFinite(Number(seconds))) return '剩余时间计算中';
       var s = Math.max(1, Math.ceil(Number(seconds)));
-      if (s < 60) return '预计剩余 ' + s + ' 秒';
+      if (s < 60) return '预计约需 ' + s + ' 秒';
       var m = Math.floor(s / 60);
       var rem = s % 60;
-      if (m < 60) return '预计剩余 ' + m + ' 分' + (rem ? ' ' + rem + ' 秒' : '');
+      if (m < 60) return '预计约需 ' + m + ' 分' + (rem ? ' ' + rem + ' 秒' : '');
       var h = Math.floor(m / 60);
-      return '预计剩余 ' + h + ' 小时 ' + (m % 60) + ' 分';
+      return '预计约需 ' + h + ' 小时 ' + (m % 60) + ' 分';
     }
 
     function sessionCopySizeText(bytes) {
