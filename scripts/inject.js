@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '（剩余 {percent}%）': ' ({percent}% left)', '（暂时用完）': ' (temporarily used up)', '（消耗积分中）': ' (using credits)',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -18858,34 +18858,108 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     }
 
-    // 账号列表上方的「限时免费」模型提示：数据来自 daemon 读取的 WorkBuddy 产品配置
-    // 缓存（/api/accounts 的 freeModels），仅列出当前处于免费有效期内的模型名。
-    function freeModelLabels(value) {
+    // 账号列表上方的「限时免费」模型提示：模型名来自 daemon 读取的 WorkBuddy 产品
+    // 配置缓存（/api/accounts 的 freeModels），额度由 daemon 用当前账号 token 调官方
+    // rate-limit/progress 接口获取（/api/free-model-quota），只做只读展示。
+    var freeModelQuotaState = { key: '', at: 0, map: null, pendingKey: '' };
+
+    function freeModelList(value) {
       if (!Array.isArray(value)) return [];
       var seen = {};
-      var labels = [];
+      var models = [];
       value.forEach(function (item) {
         var name = String(typeof item === 'string' ? item : (item && item.name || '')).trim();
         if (!name || seen[name]) return;
         seen[name] = true;
-        labels.push(name);
+        var id = item && typeof item === 'object' && typeof item.id === 'string' ? item.id.trim() : '';
+        models.push({ id: id, name: name });
       });
-      return labels;
+      return models;
     }
 
-    function renderFreeModelStrip(value) {
+    function freeModelQuotaText(quota) {
+      if (!quota || typeof quota !== 'object') return '';
+      if (quota.creditUsing) return wbsTranslateString('（消耗积分中）', WBS_LANGUAGE);
+      if (quota.exhausted) return wbsTranslateString('（暂时用完）', WBS_LANGUAGE);
+      var remaining = Number(quota.remainingPercent);
+      if (!isFinite(remaining)) return '';
+      var percent = Math.max(0, Math.min(100, Math.round(remaining)));
+      return wbsTranslateString('（剩余 {percent}%）', WBS_LANGUAGE).replace('{percent}', String(percent));
+    }
+
+    function renderFreeModelStrip(value, quotaMap) {
       var box = accountsPane && accountsPane.querySelector('.wbs-free-models');
       if (!box) return;
-      var labels = freeModelLabels(value);
-      if (!labels.length) {
+      var models = freeModelList(value);
+      if (!models.length) {
         box.hidden = true;
         box.textContent = '';
         return;
       }
+      var quotas = quotaMap && typeof quotaMap === 'object' ? quotaMap : {};
       box.hidden = false;
-      box.innerHTML = '<span class="wbs-free-models-label"></span><span class="wbs-free-models-names"></span>';
-      box.querySelector('.wbs-free-models-label').textContent = wbsTranslateString('限时免费：', WBS_LANGUAGE);
-      box.querySelector('.wbs-free-models-names').textContent = labels.join(' · ');
+      box.textContent = '';
+      var label = document.createElement('span');
+      label.className = 'wbs-free-models-label';
+      label.textContent = wbsTranslateString('限时免费：', WBS_LANGUAGE);
+      box.appendChild(label);
+      var names = document.createElement('span');
+      names.className = 'wbs-free-models-names';
+      models.forEach(function (model, index) {
+        if (index) names.appendChild(document.createTextNode(' · '));
+        var item = document.createElement('span');
+        item.className = 'wbs-free-model';
+        var name = document.createElement('span');
+        name.className = 'wbs-free-model-name';
+        name.textContent = model.name;
+        item.appendChild(name);
+        var quota = model.id ? quotas[model.id] : null;
+        var quotaText = freeModelQuotaText(quota);
+        if (quotaText) {
+          var quotaNode = document.createElement('span');
+          quotaNode.className = 'wbs-free-model-quota' + (quota && (quota.exhausted || quota.creditUsing) ? ' is-empty' : '');
+          quotaNode.textContent = quotaText;
+          item.appendChild(quotaNode);
+        }
+        names.appendChild(item);
+      });
+      box.appendChild(names);
+    }
+
+    function refreshFreeModelQuota(models) {
+      var ids = (models || []).map(function (model) { return model.id; }).filter(Boolean);
+      if (!ids.length) return;
+      var uid = String(state.current && state.current.uid || '');
+      var key = uid + '|' + ids.join(',');
+      var now = Date.now();
+      if (freeModelQuotaState.pendingKey === key) return;
+      if (freeModelQuotaState.key === key && freeModelQuotaState.map && now - freeModelQuotaState.at < 15000) return;
+      freeModelQuotaState.pendingKey = key;
+      api('/api/free-model-quota').then(function (result) {
+        if (freeModelQuotaState.pendingKey === key) freeModelQuotaState.pendingKey = '';
+        if (!result || result.ok === false) return;
+        var resultUid = String(result.uid || '');
+        if (resultUid && uid && resultUid !== uid) return;
+        freeModelQuotaState = { key: uid + '|' + ids.join(','), at: Date.now(), map: result.quotas || {}, pendingKey: '' };
+        if (Array.isArray(state.freeModels) && state.freeModels.length) renderFreeModelStrip(state.freeModels, freeModelQuotaState.map);
+      }).catch(function () {
+        if (freeModelQuotaState.pendingKey === key) freeModelQuotaState.pendingKey = '';
+      });
+    }
+
+    function updateFreeModelStrip(data) {
+      var models = freeModelList(data && data.freeModels);
+      state.freeModels = models;
+      if (!models.length) {
+        renderFreeModelStrip(models, null);
+        return;
+      }
+      var uid = String(state.current && state.current.uid || '');
+      var ids = models.map(function (model) { return model.id; }).filter(Boolean);
+      var key = uid + '|' + ids.join(',');
+      var map = freeModelQuotaState.key === key ? freeModelQuotaState.map : null;
+      renderFreeModelStrip(models, map);
+      refreshFreeModelQuota(models);
     }
 
     function render(data) {
@@ -18894,7 +18968,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       state.current = data.current;
       state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       // Partial-slice tests evaluate render() without the helper definitions.
-      if (typeof renderFreeModelStrip === 'function') renderFreeModelStrip(data.freeModels);
+      if (typeof updateFreeModelStrip === 'function') updateFreeModelStrip(data);
       state.accountOrder = data.accountOrder || state.accountOrder || { mode: 'expiry' };
       // 页面重载后还没有积分缓存，或刚切换账号：等本轮积分齐备后校正一次顺序。
       if (currentChanged || (!previous.length && state.accounts.some(function (account) { return !Array.isArray(account.creditSegments); }))) {
@@ -20883,6 +20957,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-free-models[hidden]{display:none}',
     '.wbs-free-models-label{flex:none;color:var(--wb-color-text-secondary,#666);white-space:nowrap}',
     '.wbs-free-models-names{min-width:0;font-weight:600;overflow-wrap:anywhere}',
+    '.wbs-free-model{white-space:normal}',
+    '.wbs-free-model-quota{margin-left:2px;font-weight:500;color:var(--wb-color-text-secondary,#666);white-space:nowrap}',
+    '.wbs-free-model-quota.is-empty{color:var(--wb-color-text-primary,#1f1f1f);font-weight:600}',
     '.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;flex-shrink:0}',
     '.wbs-logout-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-default,#d5d5d5)}',
     '.wbs-logout-btn.armed{background:#f53f3f;color:#fff;border-color:#f53f3f}',

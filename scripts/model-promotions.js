@@ -16,7 +16,7 @@ const CONFIG_CACHE_PATTERN = /^acc-product-config-v3-.*\.json$/i;
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const MAX_CANDIDATES = 4;
 
-let cache = { key: '', names: [] };
+let cache = { key: '', models: [] };
 
 function shanghaiDate(now) {
   return new Date(now + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
@@ -56,7 +56,7 @@ function promotionIsActive(promo, now) {
   return true;
 }
 
-function parseActiveFreeModelNames(config, now) {
+function parseActiveFreeModels(config, now) {
   const current = Number.isFinite(Number(now)) ? Number(now) : Date.now();
   if (!config || typeof config !== 'object') return [];
   const namesById = new Map();
@@ -65,19 +65,53 @@ function parseActiveFreeModelNames(config, now) {
     const name = typeof model.name === 'string' && model.name.trim() ? model.name.trim() : model.id;
     if (!namesById.has(model.id)) namesById.set(model.id, name);
   }
-  const names = [];
-  const seen = new Set();
+  const models = [];
+  const seenNames = new Set();
   for (const promo of (Array.isArray(config.modelPromotions) ? config.modelPromotions : [])) {
     if (!promotionIsFree(promo) || !promotionIsActive(promo, current)) continue;
     for (const id of (Array.isArray(promo.modelIds) ? promo.modelIds : [])) {
       if (typeof id !== 'string' || !id) continue;
       const name = namesById.get(id) || id;
-      if (!name || seen.has(name)) continue;
-      seen.add(name);
-      names.push(name);
+      if (!name || seenNames.has(name)) continue;
+      seenNames.add(name);
+      // Several aliases can share one display name (for example Hy4.1 flash);
+      // keep the first id, which is the canonical model id the quota API knows.
+      models.push({ id, name });
     }
   }
-  return names;
+  return models;
+}
+
+function parseActiveFreeModelNames(config, now) {
+  return parseActiveFreeModels(config, now).map((model) => model.name);
+}
+
+// Map POST /v2/chat/rate-limit/progress payloads to per-model remaining quota.
+// WorkBuddy reports `percent` as USED percent; status follows its model-quota
+// vocabulary: normal | exhausted | pending_auth | authorized.
+function normalizeFreeQuotaProgress(payload, requested) {
+  const out = {};
+  if (!payload || typeof payload !== 'object' || Number(payload.code) !== 0) return out;
+  const data = payload.data && typeof payload.data === 'object' ? payload.data : null;
+  const list = data && Array.isArray(data.models) ? data.models : [];
+  const wanted = Array.isArray(requested) && requested.length ? new Set(requested) : null;
+  for (const item of list) {
+    if (!item || typeof item.model !== 'string' || !item.model) continue;
+    if (wanted && !wanted.has(item.model)) continue;
+    const status = typeof item.status === 'string' && item.status.trim() ? item.status.trim() : 'normal';
+    const usedRaw = Number(item.percent);
+    const used = Number.isFinite(usedRaw) ? Math.max(0, Math.min(100, Math.floor(usedRaw))) : 0;
+    const creditUsing = status === 'authorized';
+    const exhausted = status === 'exhausted' || status === 'pending_auth' || (status === 'normal' && used >= 100);
+    const resetRaw = Number(item.reset_at);
+    out[item.model] = {
+      remainingPercent: exhausted || creditUsing ? 0 : Math.max(0, 100 - used),
+      exhausted,
+      creditUsing,
+      resetAt: Number.isFinite(resetRaw) && resetRaw > 0 ? resetRaw * 1000 : null,
+    };
+  }
+  return out;
 }
 
 function candidateCacheFiles(dataRoot) {
@@ -97,7 +131,7 @@ function candidateCacheFiles(dataRoot) {
   return files.slice(0, MAX_CANDIDATES).map((item) => item.file);
 }
 
-function listActiveFreeModelNames(dataRoot, options = {}) {
+function listActiveFreeModels(dataRoot, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   try {
     const files = candidateCacheFiles(dataRoot);
@@ -105,22 +139,29 @@ function listActiveFreeModelNames(dataRoot, options = {}) {
     const newest = files[0];
     const mtimeMs = fs.statSync(newest).mtimeMs;
     const key = newest + ':' + mtimeMs + ':' + (options.now === undefined ? '' : 'fixed');
-    if (!options.now && cache.key === key) return cache.names.slice();
+    if (!options.now && cache.key === key) return cache.models.map((model) => ({ ...model }));
     for (const file of files) {
       let config = null;
       try { config = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { continue; }
       if (!config || typeof config !== 'object') continue;
       if (!Array.isArray(config.modelPromotions) || !Array.isArray(config.models)) continue;
-      const names = parseActiveFreeModelNames(config, now);
-      if (!options.now) cache = { key, names };
-      return names.slice();
+      const models = parseActiveFreeModels(config, now);
+      if (!options.now) cache = { key, models };
+      return models.map((model) => ({ ...model }));
     }
   } catch (_) {}
   return [];
 }
 
+function listActiveFreeModelNames(dataRoot, options = {}) {
+  return listActiveFreeModels(dataRoot, options).map((model) => model.name);
+}
+
 module.exports = {
   CONFIG_CACHE_PATTERN,
+  parseActiveFreeModels,
   parseActiveFreeModelNames,
+  normalizeFreeQuotaProgress,
+  listActiveFreeModels,
   listActiveFreeModelNames,
 };

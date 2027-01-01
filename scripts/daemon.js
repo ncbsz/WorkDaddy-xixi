@@ -31,7 +31,7 @@ const { accountIdentity, createSessionAccountResolver } = require('./account-ide
 const { sanitizeSessionCopyError } = require('./session-copy-error');
 const net = require('net');
 const { inspectPersona, copyPersona, readPersonaSettings, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch, restoreSharedMemoryProfile } = require('./persona.js');
-const { listActiveFreeModelNames } = require('./model-promotions.js');
+const { listActiveFreeModels, normalizeFreeQuotaProgress } = require('./model-promotions.js');
 let sessionSync = require('./session-sync.js');
 const { createSessionPinSync, readPinsInRenderer, applyPinsInRenderer } = require('./session-pin-sync');
 const {createCodeBuddyFiles, findNativeTranscripts} = require('./codebuddy-files.js');
@@ -603,7 +603,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.6';
-const DAEMON_BUILD_ID = 'release-1.6.6-xixi-free-models-r2';
+const DAEMON_BUILD_ID = 'release-1.6.6-xixi-free-models-r3';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -10921,6 +10921,88 @@ async function robustFetchEnterpriseResource(accessToken, enterpriseId, domain) 
 }
 
 /**
+ * 当前账号的免费限时模型剩余额度。
+ * WorkBuddy 客户端在模型选择器里通过 POST {apiHost}/v2/chat/rate-limit/progress
+ * 查询每个模型的免费额度（percent 为已用百分比，status 为
+ * normal / exhausted / pending_auth / authorized）。这里只用当前账号自己的
+ * token 调用同一接口做只读展示，不修改客户端状态。
+ */
+const FREE_QUOTA_PROGRESS_TTL_MS = 20000;
+let freeQuotaProgressCache = { key: '', at: 0, quotas: null };
+let freeQuotaProgressInflight = { key: '', promise: null };
+
+function currentAccessTokenForQuota() {
+  try {
+    const resolution = resolveCurrentAuth();
+    if (!resolution.file || resolution.ambiguous) return '';
+    const current = readAuthFile(resolution.file);
+    return wdCompatAuthToken(current && current.raw && current.raw.auth) || '';
+  } catch (_) { return ''; }
+}
+
+async function fetchFreeQuotaProgress(token, modelIds) {
+  const apiHost = PROFILE.apiHost || 'https://www.workbuddy.cn';
+  const ids = Array.from(new Set((modelIds || []).filter((id) => typeof id === 'string' && id)));
+  if (!ids.length) return {};
+  let r;
+  try {
+    r = await fetch(`${apiHost}/v2/chat/rate-limit/progress`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/plain, */*',
+        'content-type': 'application/json',
+        'x-client-platform': 'web',
+        origin: apiHost,
+        referer: `${apiHost}/`,
+        authorization: `Bearer ${token}`,
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36',
+      },
+      body: JSON.stringify({ models: ids }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (error) {
+    throw new Error(`free quota progress request failed: ${error.message}`);
+  }
+  if (!r.ok) throw new Error(`free quota progress HTTP ${r.status}`);
+  let payload = null;
+  try { payload = await r.json(); } catch (_) { throw new Error('free quota progress invalid JSON'); }
+  return normalizeFreeQuotaProgress(payload, ids);
+}
+
+async function freeModelQuotaSnapshot() {
+  const models = listActiveFreeModels(PROFILE.dataRoot);
+  const current = currentAccount();
+  const uid = String(current && current.uid || '');
+  const ids = models.map((model) => model.id);
+  const base = { uid, models };
+  if (!uid || !ids.length) return Object.assign(base, { quotas: {} });
+  const key = uid + '|' + ids.join(',');
+  const now = Date.now();
+  if (freeQuotaProgressCache.key === key && freeQuotaProgressCache.quotas &&
+      now - freeQuotaProgressCache.at < FREE_QUOTA_PROGRESS_TTL_MS) {
+    return Object.assign(base, { quotas: freeQuotaProgressCache.quotas });
+  }
+  if (freeQuotaProgressInflight.key === key && freeQuotaProgressInflight.promise) {
+    try { return Object.assign(base, { quotas: await freeQuotaProgressInflight.promise }); }
+    catch (_) { return Object.assign(base, { quotas: {} }); }
+  }
+  const token = currentAccessTokenForQuota();
+  if (!token) return Object.assign(base, { quotas: {} });
+  const promise = fetchFreeQuotaProgress(token, ids);
+  freeQuotaProgressInflight = { key, promise };
+  try {
+    const quotas = await promise;
+    freeQuotaProgressCache = { key, at: Date.now(), quotas };
+    return Object.assign(base, { quotas });
+  } catch (error) {
+    log('[free-models] quota progress unavailable: ' + error.message);
+    return Object.assign(base, { quotas: {} });
+  } finally {
+    if (freeQuotaProgressInflight.promise === promise) freeQuotaProgressInflight = { key: '', promise: null };
+  }
+}
+
+/**
  * 老备份可能没记 enterpriseId：企业版账号（type ∈ {ultimate, exclusive}）从
  * 用户信息接口 /console/accounts 补一次（官方 session.account 的数据来源）。
  * 拿不到就返回空串，由调用方按「无法查询」处理，绝不误报 0。
@@ -12077,14 +12159,20 @@ function handleApi(req, res) {
             const withUsage = withLimits.map((account) => summaries[account.uid]
               ? Object.assign({}, account, { todayUsage: summaries[account.uid] })
               : account);
-            return json(res, 200, { ok: true, checkinAutomationEnabled, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withUsage, freeModels: listActiveFreeModelNames(PROFILE.dataRoot) });
+            return json(res, 200, { ok: true, checkinAutomationEnabled, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withUsage, freeModels: listActiveFreeModels(PROFILE.dataRoot) });
           })
           .catch((error) => {
             log('[credits-usage] 读取本地今日用量失败: ' + error.message);
-            return json(res, 200, { ok: true, checkinAutomationEnabled, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withLimits, freeModels: listActiveFreeModelNames(PROFILE.dataRoot) });
+            return json(res, 200, { ok: true, checkinAutomationEnabled, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withLimits, freeModels: listActiveFreeModels(PROFILE.dataRoot) });
           });
         });
       });
+  }
+
+  if (req.method === 'GET' && p === '/api/free-model-quota') {
+    return freeModelQuotaSnapshot()
+      .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
+      .catch((error) => json(res, 200, { ok: false, error: error.message }));
   }
 
   // 查询指定账号的剩余积分（v2 全量资源 Account 汇总）

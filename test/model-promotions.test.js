@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { parseActiveFreeModelNames, listActiveFreeModelNames } = require('../scripts/model-promotions');
+const { parseActiveFreeModelNames, listActiveFreeModelNames, parseActiveFreeModels, normalizeFreeQuotaProgress } = require('../scripts/model-promotions');
 
 function sampleConfig() {
   return {
@@ -82,4 +82,45 @@ test('reads the newest product-config cache file from dataRoot/cache', t => {
   ]);
   // 无缓存目录或无有效文件时返回空列表，不抛错。
   assert.deepEqual(listActiveFreeModelNames(path.join(root, 'missing'), { now }), []);
+});
+
+test('keeps one canonical model id per display name for quota queries', () => {
+  const now = Date.parse('2027-01-01T20:00:00+08:00');
+  assert.deepEqual(parseActiveFreeModels(sampleConfig(), now), [
+    { id: 'hy4.1-flash', name: 'Hy4.1 flash' },
+    { id: 'deepseek-v4.1-flash', name: 'DeepSeek-V4.1-Flash' },
+    { id: 'glm-5.3-flash', name: 'GLM-5.3-Flash' },
+  ]);
+});
+
+test('normalizes quota progress for the current account from used percent and status', () => {
+  const payload = {
+    code: 0,
+    data: {
+      models: [
+        { model: 'hy4.1-flash', percent: 0, reset_at: 0, status: 'normal' },
+        { model: 'deepseek-v4.1-flash', percent: 85, reset_at: 1798889379, status: 'normal' },
+        { model: 'glm-5.3-flash', percent: 100, reset_at: 1798889379, status: 'exhausted' },
+        { model: 'other-model', percent: 0, reset_at: 0, status: 'normal' },
+      ],
+    },
+  };
+  const quotas = normalizeFreeQuotaProgress(payload, ['hy4.1-flash', 'deepseek-v4.1-flash', 'glm-5.3-flash']);
+  assert.deepEqual(Object.keys(quotas).sort(), ['deepseek-v4.1-flash', 'glm-5.3-flash', 'hy4.1-flash']);
+  assert.equal(quotas['hy4.1-flash'].remainingPercent, 100);
+  assert.equal(quotas['hy4.1-flash'].exhausted, false);
+  assert.equal(quotas['deepseek-v4.1-flash'].remainingPercent, 15);
+  assert.equal(quotas['deepseek-v4.1-flash'].resetAt, 1798889379000);
+  assert.equal(quotas['glm-5.3-flash'].remainingPercent, 0);
+  assert.equal(quotas['glm-5.3-flash'].exhausted, true);
+  // pending_auth / authorized follow the client's model-quota vocabulary.
+  const pending = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm1', percent: 30, reset_at: 10, status: 'pending_auth' }] } }, ['m1']);
+  assert.equal(pending.m1.exhausted, true);
+  assert.equal(pending.m1.remainingPercent, 0);
+  const auth = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm2', percent: 0, reset_at: 0, status: 'authorized' }] } }, ['m2']);
+  assert.equal(auth.m2.creditUsing, true);
+  assert.equal(auth.m2.exhausted, false);
+  // Invalid / failed payloads yield an empty map instead of throwing.
+  assert.deepEqual(normalizeFreeQuotaProgress(null, ['m1']), {});
+  assert.deepEqual(normalizeFreeQuotaProgress({ code: 1, data: { models: [] } }, ['m1']), {});
 });
