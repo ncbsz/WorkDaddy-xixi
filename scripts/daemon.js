@@ -602,7 +602,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.6';
-const DAEMON_BUILD_ID = 'release-1.6.6-xixi-session-sync-eta2';
+const DAEMON_BUILD_ID = 'release-1.6.6-xixi-eta3';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -793,12 +793,14 @@ async function selectCdpPort(logFn = log) {
  * 写 apply-update.sh 由独立脚本接管替换（运行中的 app 无法自删，必须由外部脚本完成）→ relaunch。
  */
 const UPDATE_REPO = process.env.WBSWITCH_UPDATE_REPO || 'ncbsz/WorkDaddy-xixi';
-const GITEE_REPO = process.env.WBSWITCH_GITEE_REPO || 'ncbsz/WorkDaddy-xixi';
-// 更新源按顺序尝试：GitHub 优先，失败时降级到 Gitee 镜像。检测与下载始终使用
+const GITEE_REPO = String(process.env.WBSWITCH_GITEE_REPO || '').trim();
+// 更新源按顺序尝试：GitHub 优先，配置了 Gitee 镜像时作为降级源。检测与下载始终使用
 // 同一个源；下载 URL 只允许从该源的白名单 origin 派生，不信任响应里的任意 URL。
+// Gitee 镜像仅在显式设置 WBSWITCH_GITEE_REPO 时启用：未配置时不再请求不存在的
+// 仓库（旧默认值指向 GitHub 同名仓库，gitee 上不存在，每次检查必然 404）。
 const UPDATE_SOURCES = [
   { id: 'github', api: `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, downloadRoot: `https://github.com/${UPDATE_REPO}/releases/download` },
-  { id: 'gitee', api: `https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest`, downloadRoot: `https://gitee.com/${GITEE_REPO}/releases/download` },
+  ...(GITEE_REPO ? [{ id: 'gitee', api: `https://gitee.com/api/v5/repos/${GITEE_REPO}/releases/latest`, downloadRoot: `https://gitee.com/${GITEE_REPO}/releases/download` }] : []),
 ];
 const UPDATE_API = UPDATE_SOURCES[0].api; // 首选源（日志/调试兼容保留）
 const UPDATE_CHECK_INTERVAL = 6 * 3600 * 1000; // 每 6 小时检查一次（GitHub 未认证限流 60 次/h）
@@ -937,11 +939,33 @@ function semverCompare(a, b) {
   return 0;
 }
 
+// 系统级 TLS 代理环境下 WorkBuddy 会维护 ~/.workbuddy/system-ca-bundle.pem。
+// Node 只在进程启动时读取 NODE_EXTRA_CA_CERTS，守护进程由启动器拉起时拿不到该变量，
+// 更新请求因此报 unable to verify the first certificate（GitHub Releases 全部失败）。
+// 这里显式合并该 bundle 与内置根证书；文件不存在时沿用 Node 默认根证书。
+let updateTlsCaCache;
+function updateTlsCa() {
+  if (updateTlsCaCache !== undefined) return updateTlsCaCache;
+  try {
+    const file = path.join(os.homedir(), '.workbuddy', 'system-ca-bundle.pem');
+    const extra = fs.readFileSync(file, 'utf8');
+    if (!String(extra || '').trim()) throw new Error('empty');
+    updateTlsCaCache = [...require('tls').rootCertificates, extra];
+  } catch (_) {
+    updateTlsCaCache = null;
+  }
+  return updateTlsCaCache;
+}
+
 // 带超时的 HTTPS GET（返回 statusCode + body + headers）
 function httpsGet(url, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const mod = url.startsWith('https:') ? require('https') : require('http');
-    const req = mod.get(url, { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION, Accept: 'application/vnd.github+json' } }, (res) => {
+    const isHttps = url.startsWith('https:');
+    const mod = isHttps ? require('https') : require('http');
+    const options = { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION, Accept: 'application/vnd.github+json' } };
+    const ca = isHttps ? updateTlsCa() : null;
+    if (ca) options.ca = ca;
+    const req = mod.get(url, options, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8'), headers: res.headers }));
@@ -1184,7 +1208,10 @@ function downloadUpdateInternal() {
       updateDebug('download-error', { stage: 'stream', error: failure.message, target: path.basename(target), tempTarget: path.basename(tempTarget) });
       reject(failure);
     };
-    mod.get(updateState.dmgUrl, { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION } }, (res) => {
+    const downloadOptions = { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION } };
+    const downloadCa = updateTlsCa();
+    if (downloadCa) downloadOptions.ca = downloadCa;
+    mod.get(updateState.dmgUrl, downloadOptions, (res) => {
       updateDebug('download-response', { statusCode: res.statusCode, contentType: res.headers['content-type'] || null, contentLength: res.headers['content-length'] || null, target: path.basename(target) });
       if (res.statusCode >= 400) return failDownload(new Error('下载失败 HTTP ' + res.statusCode));
       if ((res.statusCode >= 300) && res.headers.location) {
@@ -6987,7 +7014,6 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     await yieldAutoCopyToRenderer({ waitForInjection: false });
     // A rapid switch chain may enqueue this job before the previous copy has
     // created the target rows. Re-plan after the queue reaches this job.
-    job.copyStartedAt = Date.now();
     job.plan = await buildAutoCopyPlan(sourceUid, targetUid, job.openSessionId ? [job.openSessionId] : []);
     job.total = job.plan.length;
     if (job.openSessionId && !job.plan.some((row) => String(row && row.id || '') === job.openSessionId)) {
@@ -7000,6 +7026,9 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     job.estimatedTotalSeconds = job.totalBytes > 0
       ? estimateAutoCopyTotalSeconds(job.totalBytes, loadAutoCopyEtaStats().bytesPerSecond)
       : null;
+    // Start the measured clock after planning and size scanning so throughput
+    // samples describe the copy phase rather than metadata work.
+    job.copyStartedAt = Date.now();
     // Session snapshots are independent across lineages. A small worker pool
     // prevents hundreds of "already equal" sessions from serialising all
     // directory metadata I/O, while keeping the disk pressure bounded on
@@ -7123,9 +7152,12 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels) {
     job.details = job.details.filter(Boolean);
     job.status = job.conflicts ? 'conflict' : (job.failed || job.partial ? 'partial' : 'done');
     job.finishedAt = Date.now();
-    if (job.copyStartedAt != null) {
-      const workBytes = job.totalBytes > 0 ? job.totalBytes : job.processedBytes;
-      noteAutoCopyEtaSample(workBytes, job.finishedAt - job.copyStartedAt);
+    // Only jobs that actually copied or wrote something produce a throughput
+    // sample. An "everything already equal/skipped" pass spends almost no time
+    // on disk while totalBytes stays large; sampling it would inflate the rate
+    // and make the next real copy's ETA far too short.
+    if (job.copyStartedAt != null && job.totalBytes > 0 && (job.copied > 0 || job.partial > 0)) {
+      noteAutoCopyEtaSample(job.totalBytes, job.finishedAt - job.copyStartedAt);
     }
     log(`[sessions-auto-copy] ${sourceUid} -> ${targetUid} 完成 total=${job.total} copied=${job.copied} skipped=${job.skipped} partial=${job.partial} conflicts=${job.conflicts} failed=${job.failed}`);
     const cleanup = setTimeout(() => autoCopyJobs.delete(id), 30 * 60 * 1000);
@@ -7198,7 +7230,7 @@ function loadAutoCopyEtaStats() {
     if (!fs.existsSync(file)) return { bytesPerSecond: AUTO_COPY_ETA_DEFAULT_BYTES_PER_SECOND, sample: false };
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     const rate = Number(data && data.bytesPerSecond);
-    if (Number.isFinite(rate) && rate >= 256 * 1024 && rate <= 1024 * 1024 * 1024) {
+    if (Number.isFinite(rate) && rate >= 64 * 1024 && rate <= 2 * 1024 * 1024 * 1024) {
       return { bytesPerSecond: rate, sample: true };
     }
   } catch (_) {}
@@ -7225,7 +7257,7 @@ function noteAutoCopyEtaSample(workBytes, elapsedMs) {
   const bytes = Number(workBytes);
   const ms = Number(elapsedMs);
   if (!(bytes > 0) || !(ms >= 200) || !Number.isFinite(bytes) || !Number.isFinite(ms)) return;
-  const rate = Math.min(1024 * 1024 * 1024, Math.max(256 * 1024, bytes * 1000 / ms));
+  const rate = Math.min(2 * 1024 * 1024 * 1024, Math.max(64 * 1024, bytes * 1000 / ms));
   const stats = loadAutoCopyEtaStats();
   const blended = stats.sample ? stats.bytesPerSecond * 0.5 + rate * 0.5 : rate;
   saveAutoCopyEtaStats(blended, ms, bytes);

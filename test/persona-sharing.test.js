@@ -391,6 +391,15 @@ test('empty memory profile written back by WorkBuddy is restored from the primar
   writeMemoryProfile(f, 'a', 'A main memory updated', 12);
   assert.equal(p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'a' }).skipped, true);
   assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'a'), 'utf8'), 'a').memoryBlock, 'A main memory updated');
+  // 主账号被 WorkBuddy 写回空档案时：不得把空记忆传播给目标账号，而是回退共享基准。
+  writeMemoryProfile(f, 'a', '', 0);
+  writeMemoryProfile(f, 'b', 'B keep', 2);
+  p.syncSharedPersonaForSwitch({ ...f.options, targetUid: 'b' });
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'b'), 'utf8'), 'b').memoryBlock, 'A main memory');
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.sharedMemoryProfileFile(f.options.backupRoot), 'utf8'), '').memoryBlock, 'A main memory');
+  // 主账号自身的空档案也会从共享基准恢复。
+  assert.equal(p.restoreSharedMemoryProfile({ ...f.options, targetUid: 'a' }).restored, true);
+  assert.equal(p.parseMemoryProfile(fs.readFileSync(p.memoryProfileFile(f.options.dataRoot, 'a'), 'utf8'), 'a').memoryBlock, 'A main memory');
   // 独立模式不恢复空档案。
   p.configurePersona({ ...f.options, currentUid: 'a', mode: 'independent' });
   writeMemoryProfile(f, 'b', '', 0);

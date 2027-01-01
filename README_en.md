@@ -140,7 +140,7 @@ Outputs go to `release/windows/`: `WorkDaddy-Setup-x.y.z.exe` and `WorkDaddy-Por
 2. **CDP connection:** the daemon watches login and authentication network events, with a file watcher as a fallback, and backs up the current login by `account.uid` to a stable directory on every login or token refresh.
 3. **Injected UI:** `Runtime.evaluate` runs `inject.js` in the renderer, adding the robot button and the Accounts / Theme / Sessions / Models / Enhance / Automation / Computer / About pages.
 4. **Local HTTP API:** the daemon listens on `127.0.0.1:47832`; the panel calls it for account switching, theme application, growth progress, permission prompt settings, sleep control, and more.
-5. **Clear data boundaries:** account backups and local configuration stay local. Login and credit features call WorkBuddy's official API; update checks call GitHub / Gitee Releases. Explicit model connectivity tests send requests and the corresponding API key to the model service you configured.
+5. **Clear data boundaries:** account backups and local configuration stay local. Login and credit features call WorkBuddy's official API; update checks call GitHub Releases (and Gitee Releases when a Gitee mirror is configured). Explicit model connectivity tests send requests and the corresponding API key to the model service you configured.
 
 > Why CDP instead of an official plugin mechanism? It connects directly to the running app, detects login changes at the event level, and injects UI and style patches. WorkBuddy updates generally keep working as long as its interface does not change substantially.
 
@@ -209,7 +209,7 @@ Current exports use your password, a fresh random salt per export, and AES-256-G
 
 ## Security and privacy
 
-- **Local data first:** account backups, themes, and local configuration are not uploaded in the background. Login and credit features call WorkBuddy's official API; update checks access GitHub / Gitee Releases; explicit model connectivity tests send requests and the corresponding API key to the third-party model service you configured.
+- **Local data first:** account backups, themes, and local configuration are not uploaded in the background. Login and credit features call WorkBuddy's official API; update checks access GitHub Releases (and Gitee Releases when a Gitee mirror is configured); explicit model connectivity tests send requests and the corresponding API key to the third-party model service you configured.
 - **No telemetry:** WorkDaddy does not upload install counters, activity counters, error reports, or usage logs.
 - A separate `SECURITY.md` may provide an expanded threat model; when absent, this section is the security and privacy overview.
 

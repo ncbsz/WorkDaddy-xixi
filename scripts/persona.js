@@ -87,7 +87,9 @@ function readAccountMemorySource(options, uid) {
   const snap = readTextSnapshot(file, '长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
   if (!snap) return null;
   const profile = parseMemoryProfile(snap.text, uid);
-  if (!profile) return null;
+  // WorkBuddy 可能把档案周期写回空 Version 0；空档案不能当来源，否则会把空内容
+  // 传播给其它账号并覆盖共享基准。返回 null 以便回退到共享基准副本。
+  if (!profile || !String(profile.memoryBlock || '').trim()) return null;
   return { uid: String(uid), raw: snap.text, profile, fromAccount: true };
 }
 function readSwitchMemorySource(options, primaryUid) {
@@ -97,7 +99,7 @@ function readSwitchMemorySource(options, primaryUid) {
     const snap = readTextSnapshot(sharedMemoryProfileFile(options.backupRoot), '共享长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
     if (!snap) return null;
     const profile = parseMemoryProfile(snap.text, '');
-    if (!profile) return null;
+    if (!profile || !String(profile.memoryBlock || '').trim()) return null;
     return { raw: snap.text, profile, fromAccount: false };
   } catch (_) { return null; }
 }
@@ -106,7 +108,7 @@ function readSwitchMemorySource(options, primaryUid) {
 function applySharedMemoryProfile(options, memorySource) {
   const { dataRoot, backupRoot, targetUid } = options;
   const noop = { changed: false, rollback() {} };
-  if (!memorySource || !memorySource.profile) return noop;
+  if (!memorySource || !memorySource.profile || !String(memorySource.profile.memoryBlock || '').trim()) return noop;
   const targetFile = memoryProfileFile(dataRoot, targetUid);
   const before = readTextSnapshot(targetFile, '长期记忆档案', MAX_MEMORY_PROFILE_SIZE);
   const sourceIsTarget = memorySource.fromAccount && String(memorySource.uid) === String(targetUid);
@@ -175,7 +177,7 @@ function restoreSharedMemoryProfile(options) {
   if (!validUid(targetUid) || scopedAccount(accounts, targetUid)) return { skipped: true, reason: 'target' };
   if (!accounts.some(a => String(a.uid) === targetUid)) return { skipped: true, reason: 'unknown-account' };
   const primaryUid = String(settings.primaryUid || settings.activeUid || '');
-  if (!primaryUid || primaryUid === targetUid) return { skipped: true, reason: 'primary' };
+  if (!primaryUid) return { skipped: true, reason: 'primary' };
   let targetSnap = null;
   try { targetSnap = readTextSnapshot(memoryProfileFile(options.dataRoot, targetUid), '长期记忆档案', MAX_MEMORY_PROFILE_SIZE); }
   catch (_) { return { skipped: true, reason: 'unreadable' }; }

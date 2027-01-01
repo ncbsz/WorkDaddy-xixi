@@ -140,7 +140,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
 2. **守护进程通过 CDP 连接 WorkBuddy**：监听登录/认证网络事件 + 文件监听兜底，每次登录/刷新令牌都把当前登录信息按 `account.uid` 备份到稳定目录。
 3. **注入界面组件**：`Runtime.evaluate` 把 `inject.js` 推到渲染进程执行，在右下角渲染机器人按钮和多标签页面板（账号 / 主题 / 会话 / 模型 / 增强 / 自动化 / 电脑 / 关于）。
 4. **本地 HTTP API**：daemon 在 `127.0.0.1:47832` 起服务，组件通过 fetch 调用（账号切换、主题应用、成长进度查询、权限弹窗开关、休眠控制等）。
-5. **数据边界清晰**：账号备份和本地配置保存在本机；按功能访问 WorkBuddy 官方 API（登录、积分）和 GitHub / Gitee Releases（更新检查），显式执行模型连通测试时会向你配置的模型服务发送请求及对应 API Key。
+5. **数据边界清晰**：账号备份和本地配置保存在本机；按功能访问 WorkBuddy 官方 API（登录、积分）和 GitHub Releases（更新检查，配置 `WBSWITCH_GITEE_REPO` 镜像时同时检查 Gitee Releases），显式执行模型连通测试时会向你配置的模型服务发送请求及对应 API Key。
 
 > 为什么用 CDP 而不是官方插件机制：直接面向运行中的应用实例，事件级感知登录变化，主动注入界面与样式补丁，**官方升级 WorkBuddy 后只要界面没大改就照常工作**。
 
@@ -209,7 +209,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
 
 ## 安全与隐私
 
-- **本地数据优先**：账号备份、主题和本地配置不会在后台上传；登录、积分等功能会访问 WorkBuddy 官方 API，自动更新会访问 GitHub / Gitee Releases；显式执行模型连通测试时，会向你配置的第三方模型地址发送请求及对应 API Key。
+- **本地数据优先**：账号备份、主题和本地配置不会在后台上传；登录、积分等功能会访问 WorkBuddy 官方 API，自动更新会访问 GitHub Releases（配置 Gitee 镜像时同时访问 Gitee Releases）；显式执行模型连通测试时，会向你配置的第三方模型地址发送请求及对应 API Key。
 - **不收集遥测**：WorkDaddy 不上传安装统计、活跃统计、错误报告或使用日志。
 - 独立的 `SECURITY.md` 可补充完整威胁模型；未提供时，本节即为安全与隐私说明。
 

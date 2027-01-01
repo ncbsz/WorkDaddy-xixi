@@ -626,13 +626,13 @@ test('Windows installer writes through the console API for PowerShell 5.1 compat
   assert.doesNotMatch(entry, /\bWrite-Host\b/);
 });
 
-test('update source points at the published repositories and keeps a Gitee fallback', () => {
+test('update source points at the published repository and enables the Gitee mirror only when configured', () => {
   const daemon = read('daemon.js');
   const iss = read(path.join('win', 'workdaddy.iss'));
   assert.match(daemon, /const UPDATE_REPO = process\.env\.WBSWITCH_UPDATE_REPO \|\| 'ncbsz\/WorkDaddy-xixi';/);
-  assert.match(daemon, /const GITEE_REPO = process\.env\.WBSWITCH_GITEE_REPO \|\| 'ncbsz\/WorkDaddy-xixi';/);
-  assert.match(daemon, /id: 'gitee'.*gitee\.com\/api\/v5\/repos/);
-  assert.match(daemon, /id: 'gitee'.*gitee\.com\/\$\{GITEE_REPO\}\/releases\/download/);
+  assert.match(daemon, /const GITEE_REPO = String\(process\.env\.WBSWITCH_GITEE_REPO \|\| ''\)\.trim\(\);/);
+  assert.match(daemon, /GITEE_REPO \? \[\{ id: 'gitee', api: `https:\/\/gitee\.com\/api\/v5\/repos\/\$\{GITEE_REPO\}\/releases\/latest`/);
+  assert.match(daemon, /updateTlsCa\(\)/);
   assert.match(iss, /AppUpdatesURL=https:\/\/github\.com\/ncbsz\/WorkDaddy-xixi\/releases/);
 });
 
