@@ -27,6 +27,7 @@ WorkDaddy connects to the running [WorkBuddy](https://www.workbuddy.cn/) desktop
 - **Fixes and compatibility:** accounts that completed personalization are no longer misreported as "not set" (compatible with new clients that keep `BOOTSTRAP.md` and no longer write `onboardingCompletedAt`); the current conversation's consumed credits now update in real time; versioned main binary detection for WorkBuddy 5.12+/5.13+ is supported.
 - **WorkBuddy 5.14.2+ compatibility:** official 5.14.2 strips `--remote-debugging-port` and other debug switches at startup. WorkDaddy now launches that build in its development-debug environment so CDP injection remains available, and mirrors the development auth file (`workbuddy-desktop-dev.info`) with the regular login file so backup, account switching, and logout keep working.
 - **Auto session sync duration estimate:** automatic sync after account switching estimates the total duration up front from the planned sessions' byte size, showing it in the Sessions page progress card and the bottom-right sync notice; later runs calibrate the estimate with measured transfer throughput and show "Calculating remaining time" until a size estimate is available.
+- **Free limited-time models strip:** a banner at the top of the account list reads WorkBuddy's local product-config cache and lists the display names of models that are currently free for a limited time (for example Hy4.1 flash, DeepSeek-V4.1-Flash, GLM-5.3-Flash); it hides automatically when none are active.
 
 ---
 

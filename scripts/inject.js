@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -8289,6 +8289,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '</div>' +
         '</div>' +
         '<div class="wbs-persona-notice" hidden><span class="wbs-persona-notice-label"><span>同步个性化</span><button type="button" class="wbs-acct-eye wbs-persona-help" aria-label="了解同步个性化" aria-expanded="false">' + MODEL_TIP_SVG + '</button></span><span class="wbs-persona-notice-actions"><button type="button" class="wbs-modal-btn" data-act="persona-settings">设置</button><button type="button" class="wbs-persona-dismiss" data-act="persona-dismiss">不再提醒</button></span></div>' +
+        '<div class="wbs-free-models" hidden></div>' +
         '<div class="wbs-acct-list"></div>' +
         '<button class="wbs-logout-btn" type="button" data-act="logout">' + LOGOUT_SVG + '<span>登录新账号</span></button>' +
         '<input type="file" id="wbs-import-file" accept=".json,application/json" style="display:none">';
@@ -18857,10 +18858,41 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     }
 
+    // 账号列表上方的「限时免费」模型提示：数据来自 daemon 读取的 WorkBuddy 产品配置
+    // 缓存（/api/accounts 的 freeModels），仅列出当前处于免费有效期内的模型名。
+    function freeModelLabels(value) {
+      if (!Array.isArray(value)) return [];
+      var seen = {};
+      var labels = [];
+      value.forEach(function (item) {
+        var name = String(typeof item === 'string' ? item : (item && item.name || '')).trim();
+        if (!name || seen[name]) return;
+        seen[name] = true;
+        labels.push(name);
+      });
+      return labels;
+    }
+
+    function renderFreeModelStrip(value) {
+      var box = accountsPane && accountsPane.querySelector('.wbs-free-models');
+      if (!box) return;
+      var labels = freeModelLabels(value);
+      if (!labels.length) {
+        box.hidden = true;
+        box.textContent = '';
+        return;
+      }
+      box.hidden = false;
+      box.innerHTML = '<span class="wbs-free-models-label"></span><span class="wbs-free-models-names"></span>';
+      box.querySelector('.wbs-free-models-label').textContent = wbsTranslateString('限时免费：', WBS_LANGUAGE);
+      box.querySelector('.wbs-free-models-names').textContent = labels.join(' · ');
+    }
+
     function render(data) {
       var previous = state.accounts;
       var currentChanged = previous.length > 0 && (state.current && state.current.uid) !== (data.current && data.current.uid);
       state.current = data.current;
+      renderFreeModelStrip(data.freeModels);
       state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       state.accountOrder = data.accountOrder || state.accountOrder || { mode: 'expiry' };
       // 页面重载后还没有积分缓存，或刚切换账号：等本轮积分齐备后校正一次顺序。
@@ -20846,6 +20878,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-acct-io span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.wbs-acct-icon{width:28px;height:28px;padding:0;border-radius:8px}',
     '.wbs-acct-list{flex:1;min-height:0;overflow-y:auto;padding-right:2px}',
+    '.wbs-free-models{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;flex:none;margin:0 0 8px;padding:6px 8px;border:1px solid var(--wb-border-subtle,#e8e8e8);border-radius:8px;background:var(--wb-bg-secondary,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);font-size:11px;line-height:1.5;overflow-wrap:anywhere}',
+    '.wbs-free-models[hidden]{display:none}',
+    '.wbs-free-models-label{flex:none;color:var(--wb-color-text-secondary,#666);white-space:nowrap}',
+    '.wbs-free-models-names{min-width:0;font-weight:600;overflow-wrap:anywhere}',
     '.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;flex-shrink:0}',
     '.wbs-logout-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-default,#d5d5d5)}',
     '.wbs-logout-btn.armed{background:#f53f3f;color:#fff;border-color:#f53f3f}',
