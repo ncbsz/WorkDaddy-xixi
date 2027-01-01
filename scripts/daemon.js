@@ -151,6 +151,9 @@ const {
   getAccountOrder,
   setAccountOrder,
   setAccountNote,
+  setAccountGroup,
+  accountSettingsSnapshot,
+  restoreAccountSettings,
 } = require('./lib.js');
 const { createThirdPartyImport } = require('./third-party-models.js');
 const { extractCreditSegments, sortCreditSegments, mergeCreditSegments, parseEnterpriseUsage, ENTERPRISE_EDITIONS } = require('./credit-segments.js');
@@ -603,7 +606,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.6';
-const DAEMON_BUILD_ID = 'release-1.6.6-xixi-free-models-r3';
+const DAEMON_BUILD_ID = 'release-1.6.6-xixi-2468';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -10940,7 +10943,7 @@ function currentAccessTokenForQuota() {
   } catch (_) { return ''; }
 }
 
-async function fetchFreeQuotaProgress(token, modelIds) {
+async function fetchFreeQuotaProgress(token, modelIds, timeoutMs = 8000) {
   const apiHost = PROFILE.apiHost || 'https://www.workbuddy.cn';
   const ids = Array.from(new Set((modelIds || []).filter((id) => typeof id === 'string' && id)));
   if (!ids.length) return {};
@@ -10958,7 +10961,7 @@ async function fetchFreeQuotaProgress(token, modelIds) {
         'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36',
       },
       body: JSON.stringify({ models: ids }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     throw new Error(`free quota progress request failed: ${error.message}`);
@@ -11000,6 +11003,62 @@ async function freeModelQuotaSnapshot() {
   } finally {
     if (freeQuotaProgressInflight.promise === promise) freeQuotaProgressInflight = { key: '', promise: null };
   }
+}
+
+async function switchPreflightSnapshot(rawUid) {
+  const uid = String(rawUid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('无效的账号');
+  const accounts = listAccounts(DATA_DIR);
+  const account = accounts.find((item) => String(item.uid) === uid);
+  if (!account) throw new Error('账号不存在或已删除');
+  const current = currentAccount();
+  if (current && String(current.uid) === uid) throw new Error('已是当前账号');
+  const freeModels = listActiveFreeModels(PROFILE.dataRoot);
+  const modelIds = freeModels.map((model) => model.id);
+  const cachedCredits = accountCreditCache.get(uid) || null;
+  let rateLimits = [];
+  try { rateLimits = (await CREDIT_USAGE_STORE.listModelRateLimits([uid], Date.now()))[uid] || []; } catch (_) {}
+  let quotas = {};
+  try {
+    const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(accountBackupFile(uid), 'utf8')));
+    const token = wdCompatAuthToken(raw && raw.auth);
+    if (token && modelIds.length) quotas = await fetchFreeQuotaProgress(token, modelIds, 4000);
+  } catch (_) {}
+  let autoCopy = { allSessions: false, sessions: 0, workspaces: 0 };
+  try {
+    const rules = getAutoCopyRules(DATA_DIR, uid) || {};
+    autoCopy = {
+      allSessions: !!rules.allSessions,
+      sessions: Array.isArray(rules.sessionIds) ? rules.sessionIds.length : 0,
+      workspaces: Array.isArray(rules.workspaces) ? rules.workspaces.length : 0,
+    };
+  } catch (_) {}
+  let persona = { mode: 'unset', primaryUid: '' };
+  try {
+    const settings = readPersonaSettings(DATA_DIR);
+    persona = { mode: settings.mode || 'unset', primaryUid: String(settings.primaryUid || '') };
+  } catch (_) {}
+  return {
+    uid,
+    account: {
+      nickname: account.nickname || '',
+      type: account.type || '',
+      enterpriseName: account.enterpriseName || '',
+      tokenExpiresAt: account.tokenExpiresAt || null,
+      refreshExpiresAt: account.refreshExpiresAt || null,
+      identityExpired: isAccountIdentityExpired(account),
+      authValid: account.authValid !== false,
+    },
+    credits: cachedCredits && typeof cachedCredits === 'object'
+      ? { total: typeof cachedCredits.credits === 'number' ? cachedCredits.credits : null, unlimited: !!cachedCredits.unlimited }
+      : null,
+    rateLimits: rateLimits.slice(0, 8).map((item) => ({ modelId: item.modelId, modelName: item.modelName, resetAt: item.resetAt })),
+    freeModels,
+    quotas,
+    autoCopy,
+    persona,
+    pendingAutoCopy: hasPendingAutoCopyTo(uid),
+  };
 }
 
 /**
@@ -11963,6 +12022,13 @@ function handleApi(req, res) {
     });
   }
 
+  if (req.method === 'POST' && p === '/api/accounts/group') {
+    return readBody(req).then((body) => {
+      try { return json(res, 200, { ok: true, account: setAccountGroup(DATA_DIR, body) }); }
+      catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+    });
+  }
+
   if (req.method === 'POST' && p === '/api/accounts/order') {
     return readBody(req).then((body) => {
       try { return json(res, 200, { ok: true, accountOrder: setAccountOrder(DATA_DIR, body) }); }
@@ -12167,6 +12233,12 @@ function handleApi(req, res) {
           });
         });
       });
+  }
+
+  if (req.method === 'GET' && p === '/api/switch/preflight') {
+    return switchPreflightSnapshot(url.searchParams.get('uid') || '')
+      .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
+      .catch((error) => json(res, 400, { ok: false, error: error.message }));
   }
 
   if (req.method === 'GET' && p === '/api/free-model-quota') {
@@ -12512,10 +12584,81 @@ function handleApi(req, res) {
     });
   }
 
+  const FULL_EXPORT_FILES = ['current-theme.json', 'mask.json', 'sleep-mode.json', 'background-blur.json'];
+  const FULL_EXPORT_PERSONA_FILES = ['settings.json', 'shared-memory.md', 'shared/IDENTITY.md', 'shared/USER.md', 'shared/SOUL.md', 'shared/MEMORY.md', 'shared/workspace-state.json', 'shared/BOOTSTRAP.md'];
+  const FULL_EXPORT_TEXT_LIMIT = 4 * 1024 * 1024;
+  function readBoundedExportText(file, limit) {
+    try {
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size > limit) return null;
+      return fs.readFileSync(file, 'utf8');
+    } catch (_) { return null; }
+  }
+  function collectFullExportExtras(accounts) {
+    const persona = { files: {}, memoryProfiles: {} };
+    for (const relative of FULL_EXPORT_PERSONA_FILES) {
+      const text = readBoundedExportText(path.join(DATA_DIR, 'persona', relative), FULL_EXPORT_TEXT_LIMIT);
+      if (text !== null) persona.files[relative] = text;
+    }
+    for (const account of accounts) {
+      const uid = String(account.uid || '');
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) continue;
+      const text = readBoundedExportText(path.join(PROFILE.dataRoot, 'memory', uid + '_memory.md'), FULL_EXPORT_TEXT_LIMIT);
+      if (text !== null) persona.memoryProfiles[uid + '_memory.md'] = text;
+    }
+    const preferences = {};
+    for (const name of FULL_EXPORT_FILES) {
+      const text = readBoundedExportText(path.join(DATA_DIR, name), 256 * 1024);
+      if (text === null) continue;
+      try { JSON.parse(text); } catch (_) { continue; }
+      preferences[name] = text;
+    }
+    const accountSettings = accountSettingsSnapshot(DATA_DIR, accounts.map((account) => account.uid));
+    return { accountSettings, persona, preferences };
+  }
+  function restoreFullExportExtras(payload, importedUids) {
+    const counts = { accountSettings: 0, personaFiles: 0, memoryProfiles: 0, preferences: 0 };
+    if (payload && payload.accountSettings) {
+      try { counts.accountSettings = restoreAccountSettings(DATA_DIR, payload.accountSettings, importedUids); } catch (_) {}
+    }
+    const writeText = (file, text) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+      const temp = file + '.wd-import.tmp-' + process.pid;
+      fs.writeFileSync(temp, text, { mode: 0o600 });
+      fs.renameSync(temp, file);
+      try { fs.chmodSync(file, 0o600); } catch (_) {}
+    };
+    const persona = payload && payload.persona && typeof payload.persona === 'object' ? payload.persona : null;
+    if (persona) {
+      const files = persona.files && typeof persona.files === 'object' ? persona.files : {};
+      for (const relative of FULL_EXPORT_PERSONA_FILES) {
+        const text = files[relative];
+        if (typeof text !== 'string' || text.length > FULL_EXPORT_TEXT_LIMIT) continue;
+        if (relative === 'settings.json') { try { JSON.parse(text); } catch (_) { continue; } }
+        try { writeText(path.join(DATA_DIR, 'persona', relative), text); counts.personaFiles += 1; } catch (_) {}
+      }
+      const profiles = persona.memoryProfiles && typeof persona.memoryProfiles === 'object' ? persona.memoryProfiles : {};
+      for (const [name, text] of Object.entries(profiles)) {
+        if (!/^[A-Za-z0-9_-]{1,128}_memory\.md$/.test(name)) continue;
+        if (typeof text !== 'string' || text.length > FULL_EXPORT_TEXT_LIMIT) continue;
+        try { writeText(path.join(PROFILE.dataRoot, 'memory', name), text); counts.memoryProfiles += 1; } catch (_) {}
+      }
+    }
+    const preferences = payload && payload.preferences && typeof payload.preferences === 'object' ? payload.preferences : {};
+    for (const name of FULL_EXPORT_FILES) {
+      const text = preferences[name];
+      if (typeof text !== 'string' || text.length > 256 * 1024) continue;
+      try { JSON.parse(text); } catch (_) { continue; }
+      try { writeText(path.join(DATA_DIR, name), text); counts.preferences += 1; } catch (_) {}
+    }
+    return counts;
+  }
+
   // 导出账号：密码必填；v3 使用 gzip + AES-GCM，密码只在本次请求内存在
   if (req.method === 'POST' && p === '/api/accounts/export') {
     return readBody(req).then((body) => {
       try {
+        const includeSettings = !!(body && body.includeSettings === true);
         const enteredPassword = body && typeof body.password === 'string' ? body.password : '';
         const password = requiredPassword(enteredPassword);
         let selectedUids = null;
@@ -12538,8 +12681,9 @@ function handleApi(req, res) {
         }
         if (!items.length) return json(res, 200, { ok: false, error: '没有可导出的账号备份' });
         const payload = { exportType: 'WorkDaddy-accounts', version: 2, accounts: items };
+        if (includeSettings) Object.assign(payload, collectFullExportExtras(accounts));
         const envelope = createEncryptedExport('accounts', payload, password);
-        const filename = 'WorkDaddy-账号导出-' + new Date().toISOString().slice(0, 10) + '.json';
+        const filename = (includeSettings ? 'WorkDaddy-migration-' : 'WorkDaddy-账号导出-') + new Date().toISOString().slice(0, 10) + '.json';
         log(`[export] 导出 ${items.length} 个账号 -> ${filename}`);
         return json(res, 200, { ok: true, filename, content: envelope, count: items.length });
       } catch (e) {
@@ -12630,8 +12774,10 @@ function handleApi(req, res) {
           });
           imported.push(uid);
         }
+        let restored = null;
+        try { restored = restoreFullExportExtras(payload, imported); } catch (error) { restored = { error: error.message }; }
         log(`[import] 成功导入 ${imported.length}/${list.length} 个账号`);
-        return json(res, 200, { ok: true, imported, count: imported.length });
+        return json(res, 200, { ok: true, imported, count: imported.length, restored });
       } catch (e) {
         log(`[import] 导入失败: ${e.message}`);
         return json(res, 200, { ok: false, error: e.message });

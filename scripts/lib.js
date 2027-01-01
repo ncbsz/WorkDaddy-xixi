@@ -2014,6 +2014,58 @@ function setAccountNote(dataDir, value) {
   return { uid: value.uid, note: value.note };
 }
 
+/** 账号设置快照（备注/分组/排序），用于完整迁移导出；不包含任何认证数据。 */
+function accountSettingsSnapshot(dataDir, uids) {
+  const meta = readMeta(dataDir);
+  const wanted = Array.isArray(uids) ? new Set(uids.map(String)) : null;
+  const accounts = {};
+  for (const [uid, value] of Object.entries(meta.accounts || {})) {
+    if (wanted && !wanted.has(uid)) continue;
+    if (!value || typeof value !== 'object') continue;
+    const entry = {};
+    if (typeof value.note === 'string' && value.note) entry.note = value.note;
+    if (typeof value.group === 'string' && value.group.trim()) entry.group = value.group.trim();
+    if (Number.isSafeInteger(value.sort) && value.sort > 0) entry.sort = value.sort;
+    if (Object.keys(entry).length) accounts[uid] = entry;
+  }
+  return { mode: meta.accountOrderMode === 'fixed' ? 'fixed' : 'expiry', accounts };
+}
+
+/** 恢复账号设置快照；只更新仍存在的账号，返回更新的账号数。 */
+function restoreAccountSettings(dataDir, snapshot, allowedUids) {
+  if (!snapshot || typeof snapshot !== 'object' || !snapshot.accounts || typeof snapshot.accounts !== 'object') return 0;
+  const meta = readMeta(dataDir);
+  const allowed = Array.isArray(allowedUids) ? new Set(allowedUids.map(String)) : null;
+  let changed = 0;
+  for (const [uid, entry] of Object.entries(snapshot.accounts)) {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || ['__proto__', 'prototype', 'constructor'].includes(uid)) continue;
+    if (allowed && !allowed.has(uid)) continue;
+    if (!entry || typeof entry !== 'object') continue;
+    const next = Object.assign({}, meta.accounts[uid]);
+    if (typeof entry.note === 'string' && entry.note.length <= 2000) next.note = entry.note;
+    if (typeof entry.group === 'string' && entry.group.trim().length <= 24) next.group = entry.group.trim();
+    if (Number.isSafeInteger(entry.sort) && entry.sort > 0 && entry.sort <= 100000) next.sort = entry.sort;
+    meta.accounts[uid] = next;
+    changed += 1;
+  }
+  if (snapshot.mode === 'fixed' || snapshot.mode === 'expiry') meta.accountOrderMode = snapshot.mode;
+  writeMeta(dataDir, meta);
+  return changed;
+}
+
+/** 账号分组标签（仅展示用，≤24 字符，空串表示清除）；与备注一样保存在 meta.accounts 中。 */
+function setAccountGroup(dataDir, value) {
+  if (!value || typeof value.uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value.uid) ||
+      ['__proto__', 'prototype', 'constructor'].includes(value.uid)) throw new Error('无效的账号');
+  if (typeof value.group !== 'string' || value.group.length > 24) throw new Error('分组标签不能超过 24 个字符');
+  if (!fs.existsSync(backupPath(dataDir, value.uid))) throw new Error('账号不存在或已删除');
+  const group = value.group.trim();
+  const meta = readMeta(dataDir);
+  meta.accounts[value.uid] = Object.assign({}, meta.accounts[value.uid], { group });
+  writeMeta(dataDir, meta);
+  return { uid: value.uid, group };
+}
+
 /** 列出所有已备份账号（直接读备份文件提取展示字段，按最近刷新时间倒序） */
 function listAccounts(dataDir) {
   if (!ACTIVE_PROFILE.capabilities.accounts) return [];
@@ -2036,6 +2088,7 @@ function listAccounts(dataDir) {
       uid,
       sort: Number.isSafeInteger(savedSort) && savedSort > 0 ? savedSort : 0,
       note: typeof (orderMeta.accounts[uid] || {}).note === 'string' ? orderMeta.accounts[uid].note : '',
+      group: typeof (orderMeta.accounts[uid] || {}).group === 'string' ? orderMeta.accounts[uid].group.trim() : '',
       nickname: '',
       phone: '',
       uin: '',
@@ -2271,6 +2324,9 @@ module.exports = {
   getAccountOrder,
   setAccountOrder,
   setAccountNote,
+  setAccountGroup,
+  accountSettingsSnapshot,
+  restoreAccountSettings,
   readModelsFile,
   writeModelsFile,
   writeModelBackup,

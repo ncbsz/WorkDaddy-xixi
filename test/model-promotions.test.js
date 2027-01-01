@@ -114,12 +114,15 @@ test('normalizes quota progress for the current account from used percent and st
   assert.equal(quotas['glm-5.3-flash'].remainingPercent, 0);
   assert.equal(quotas['glm-5.3-flash'].exhausted, true);
   // pending_auth / authorized follow the client's model-quota vocabulary.
-  const pending = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm1', percent: 30, reset_at: 10, status: 'pending_auth' }] } }, ['m1']);
+  const pending = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm1', percent: 30, reset_at: 4102444800, status: 'pending_auth' }] } }, ['m1']);
   assert.equal(pending.m1.exhausted, true);
   assert.equal(pending.m1.remainingPercent, 0);
   const auth = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm2', percent: 0, reset_at: 0, status: 'authorized' }] } }, ['m2']);
   assert.equal(auth.m2.creditUsing, true);
   assert.equal(auth.m2.exhausted, false);
+  // Once reset_at has passed the window restarted: 100% left again.
+  const rolled = normalizeFreeQuotaProgress({ code: 0, data: { models: [{ model: 'm3', percent: 100, reset_at: 1000, status: 'exhausted' }] } }, ['m3'], 1000 * 1000);
+  assert.deepEqual(rolled.m3, { remainingPercent: 100, exhausted: false, creditUsing: false, resetAt: null });
   // Invalid / failed payloads yield an empty map instead of throwing.
   assert.deepEqual(normalizeFreeQuotaProgress(null, ['m1']), {});
   assert.deepEqual(normalizeFreeQuotaProgress({ code: 1, data: { models: [] } }, ['m1']), {});

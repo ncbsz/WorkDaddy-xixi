@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '（剩余 {percent}%）': ' ({percent}% left)', '（暂时用完）': ' (temporarily used up)', '（消耗积分中）': ' (using credits)',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -8596,7 +8596,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           return '<div class="wbs-account-order-row" draggable="true" role="listitem" data-order-index="' + index + '">' +
             '<button type="button" class="wbs-acct-eye" data-order-handle title="拖拽排序，或按上下方向键调整" aria-label="调整账号顺序">' +
             '<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true"><path d="M3 2h2v2H3zm6 0h2v2H9zM3 7h2v2H3zm6 0h2v2H9zM3 12h2v2H3zm6 0h2v2H9z"/></svg></button>' +
-            '<span data-wbs-i18n-skip>' + esc(name) + '</span></div>';
+            '<span data-wbs-i18n-skip>' + esc(name) + '</span>' +
+            '<input class="wbs-account-group-input" type="text" maxlength="24" data-group-index="' + index + '" placeholder="' + escAttr(wbsTranslateString('分组（可选）', WBS_LANGUAGE)) + '" aria-label="' + escAttr(wbsTranslateString('分组标签', WBS_LANGUAGE)) + '" value="' + escAttr(a.group || '') + '"></div>';
         }).join('') || '<div class="wbs-empty">暂无账号</div>';
       }
       function move(from, to) {
@@ -8637,6 +8638,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         dragged = null;
         list.querySelectorAll('.dragging,.drop-target').forEach(function (row) { row.classList.remove('dragging', 'drop-target'); });
       });
+      list.addEventListener('input', function (event) {
+        var input = event.target && event.target.closest ? event.target.closest('[data-group-index]') : null;
+        if (!input) return;
+        var target = ordered[Number(input.getAttribute('data-group-index'))];
+        if (target) target.group = input.value;
+      });
       mask.addEventListener('keydown', function (event) {
         event.stopPropagation();
         if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -8663,14 +8670,28 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var reminder = mask.querySelector('[data-rotation-reminder]').checked;
         var noteHover = mask.querySelector('[data-account-note-hover]').checked;
         var growthHover = mask.querySelector('[data-growth-plan-hover]').checked;
+        var groupUpdates = [];
+        mask.querySelectorAll('[data-group-index]').forEach(function (input) {
+          var account = ordered[Number(input.getAttribute('data-group-index'))];
+          if (!account) return;
+          var value = String(input.value || '').trim();
+          if (value !== String(account.group || '')) groupUpdates.push({ uid: account.uid, group: value });
+        });
         busy = true;
         mask.querySelectorAll('button,input,select').forEach(function (node) { node.disabled = true; });
         mask.querySelector('[data-order-save]').textContent = '保存中…';
-        api('/api/accounts/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode, uids: ordered.map(function (a) { return a.uid; }) }) })
-          .then(function (result) {
-            return savePersonaSettings().then(function () { return result; });
-          }).then(function (result) {
-            state.accountOrder = result.accountOrder;
+        Promise.all(groupUpdates.map(function (item) {
+          return api('/api/accounts/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+        })).then(function () {
+          return api('/api/accounts/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: mode, uids: ordered.map(function (a) { return a.uid; }) }) });
+        }).then(function (result) {
+          return savePersonaSettings().then(function () { return result; });
+        }).then(function (result) {
+          groupUpdates.forEach(function (item) {
+            var target = state.accounts.find(function (account) { return account.uid === item.uid; });
+            if (target) target.group = item.group;
+          });
+          state.accountOrder = result.accountOrder;
             var ranks = new Map(); ordered.forEach(function (a, index) { ranks.set(a.uid, index + 1); });
             state.accounts.forEach(function (a) { a.sort = ranks.get(a.uid) || 0; });
             try { localStorage.setItem(rotationReminderKey, reminder ? '1' : '0'); } catch (_) {}
@@ -8682,6 +8703,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             if (!growthHover && typeof closeDailyProgressPopover === 'function') closeDailyProgressPopover();
             sortAccountsByCreditExpiry(); reorderAccountCards();
             busy = false; close();
+            if (typeof refresh === 'function') refresh();
           }).catch(function (error) {
             busy = false;
             mask.querySelectorAll('button,input,select').forEach(function (node) { node.disabled = false; });
@@ -9312,6 +9334,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         (items.length ? '<div class="wbs-transfer-select-head"><span>' + esc(options.selectionLabel || '选择内容') + '</span>' +
           '<button class="wbs-transfer-toggle" type="button" id="wbs-transfer-toggle">取消全选</button></div>' +
           '<div class="wbs-transfer-list">' + itemHtml + '</div>' : '') +
+        (options.checkbox ? '<label class="wbs-transfer-checkbox"><input type="checkbox" id="wbs-transfer-extra"' + (options.checkbox.checked !== false ? ' checked' : '') + '><span>' + esc(options.checkbox.label || '') + '</span></label>' : '') +
         '<label class="wbs-password-field"><span>密码' + (requirePassword ? '' : '（旧版文件可留空）') + '</span>' +
         '<input id="wbs-transfer-password" type="password" autocomplete="new-password" placeholder="' + esc(options.passwordPlaceholder || '请输入密码') + '"></label>' +
         '<div class="wbs-password-hint">' + esc(options.hint || (requirePassword ? '密码不能为空，请妥善保管。' : '新版文件请输入密码。')) + '</div>' +
@@ -9392,8 +9415,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         error.textContent = '';
         confirm.disabled = true;
         confirm.textContent = '处理中…';
+        var extraChecked = mask.querySelector('#wbs-transfer-extra') ? !!mask.querySelector('#wbs-transfer-extra').checked : false;
         Promise.resolve().then(function () {
-          return options.onConfirm(value, selectedIds());
+          return options.onConfirm(value, selectedIds(), { checkbox: extraChecked });
         }).then(function (result) {
           if (!options.keepOpenOnSuccess) {
             close();
@@ -9526,12 +9550,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         selectionLabel: '选择账号',
         items: items,
         requirePassword: true,
+        checkbox: { label: '同时包含个性化与本地设置（完整迁移）', checked: true },
         confirmText: '导出',
         hint: '所选账号将加密保存，密码不能为空，请妥善保管。',
-        onConfirm: function (password, uids) { return api('/api/accounts/export', {
+        onConfirm: function (password, uids, extra) { return api('/api/accounts/export', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: password, uids: uids }),
+          body: JSON.stringify({ password: password, uids: uids, includeSettings: !!(extra && extra.checkbox) }),
         }).then(function (r) {
             downloadTransfer(r, 'WorkDaddy-accounts.json');
             toast('已导出 ' + r.count + ' 个账号（已加密）', false, root);
@@ -18313,7 +18338,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function accountCardLayoutKey() {
       // 积分/签到刷新不应重建切换按钮，保留焦点和两击确认状态。
       var rows = state.accounts.map(function (a) {
-        return [a.uid, a.nickname, a.phone, a.uin, a.type, a.enterpriseName, a.tokenExpiresAt, a.authValid, isIdentityExpired(a)];
+        return [a.uid, a.nickname, a.phone, a.uin, a.type, a.enterpriseName, a.tokenExpiresAt, a.authValid, isIdentityExpired(a), a.group || ''];
       }).sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])); });
       return JSON.stringify([state.current && state.current.uid, rows]);
     }
@@ -18877,14 +18902,34 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return models;
     }
 
+    function freeQuotaResetText(resetAt) {
+      var left = Number(resetAt) - Date.now();
+      if (!isFinite(left) || left <= 0) return '';
+      var minutes = Math.max(1, Math.round(left / 60000));
+      if (minutes < 60) return wbsTranslateString('约 {n} 分钟后重置', WBS_LANGUAGE).replace('{n}', String(minutes));
+      var hours = Math.round(minutes / 60);
+      if (hours < 24) return wbsTranslateString('约 {h} 小时后重置', WBS_LANGUAGE).replace('{h}', String(hours));
+      var totalHours = Math.floor(minutes / 60);
+      var days = Math.floor(totalHours / 24);
+      var restHours = totalHours % 24;
+      return wbsTranslateString('约 {d} 天 {h} 小时后重置', WBS_LANGUAGE).replace('{d}', String(days)).replace('{h}', String(restHours));
+    }
+
     function freeModelQuotaText(quota) {
       if (!quota || typeof quota !== 'object') return '';
-      if (quota.creditUsing) return wbsTranslateString('（消耗积分中）', WBS_LANGUAGE);
-      if (quota.exhausted) return wbsTranslateString('（暂时用完）', WBS_LANGUAGE);
-      var remaining = Number(quota.remainingPercent);
-      if (!isFinite(remaining)) return '';
-      var percent = Math.max(0, Math.min(100, Math.round(remaining)));
-      return wbsTranslateString('（剩余 {percent}%）', WBS_LANGUAGE).replace('{percent}', String(percent));
+      var parts = [];
+      if (quota.creditUsing) parts.push(wbsTranslateString('消耗积分中', WBS_LANGUAGE));
+      else if (quota.exhausted) parts.push(wbsTranslateString('暂时用完', WBS_LANGUAGE));
+      else {
+        var remaining = Number(quota.remainingPercent);
+        if (!isFinite(remaining)) return '';
+        var percent = Math.max(0, Math.min(100, Math.round(remaining)));
+        parts.push(wbsTranslateString('剩余 {percent}%', WBS_LANGUAGE).replace('{percent}', String(percent)));
+      }
+      var reset = freeQuotaResetText(quota.resetAt);
+      if (reset) parts.push(reset);
+      var body = parts.join(' · ');
+      return WBS_LANGUAGE === 'en' ? ' (' + body + ')' : '（' + body + '）';
     }
 
     function renderFreeModelStrip(value, quotaMap) {
@@ -18962,6 +19007,154 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       refreshFreeModelQuota(models);
     }
 
+    function runAccountSwitch(btn) {
+      if (!btn || btn.disabled) return;
+      var prevTitle = btn.getAttribute('title') || '切换';
+      btn.disabled = true;
+      btn.setAttribute('title', '切换中…');
+      api('/api/switch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: btn.dataset.uid,
+          reload: true,
+          currentConversationId: acSwitchConversationId(),
+        }),
+      })
+        .then(function (r) {
+          var autoCopy = r && r.autoCopy;
+          var automationSync = r && r.automationSync;
+          var officialAutomationSync = r && r.officialAutomationSync;
+          var automationCopied = (automationSync && automationSync.copied || 0) + (officialAutomationSync && officialAutomationSync.copied || 0);
+          var automationChanged = automationCopied + (officialAutomationSync && officialAutomationSync.updated || 0) + (officialAutomationSync && officialAutomationSync.removed || 0);
+          var automationError = (automationSync && automationSync.error) || (officialAutomationSync && officialAutomationSync.error);
+          if (r.restartRequired) {
+            showSwitchRestartModal();
+          } else {
+            toast(
+              automationError ? '已切换为「' + (r.nickname || r.uid) + '」，' + automationError : r.reloaded
+                ? (automationChanged ? '已切换为「' + (r.nickname || r.uid) + '」，' + t('已同步定时任务') : autoCopy && autoCopy.jobId ? '已切换为「' + (r.nickname || r.uid) + '」，正在同步已标记会话…' : '已切换为「' + (r.nickname || r.uid) + '」，开始领取积分…')
+                : (r.hint || '已切换为「' + (r.nickname || r.uid) + '」，重启后生效'),
+              !!automationError,
+              root
+            );
+          }
+          if (autoCopy && autoCopy.jobId) pollAutoCopyJob(autoCopy.jobId, r.nickname || r.uid);
+          setBuildTimeout(refresh, 1500);
+        })
+        .catch(function (e) { toast('切换失败: ' + e.message, true, root); })
+        .finally(function () { btn.disabled = false; btn.setAttribute('title', prevTitle || '切换'); });
+    }
+
+    function openSwitchPreflight(uid, name, onConfirm) {
+      var text = function (value) { return wbsTranslateString(value, WBS_LANGUAGE); };
+      var previousFocus = document.activeElement;
+      var mask = document.createElement('div');
+      mask.className = 'wbs-modal-mask wbs-switch-preflight-modal';
+      mask.setAttribute('role', 'presentation');
+      mask.innerHTML = '<div class="wbs-modal wbs-switch-preflight" role="dialog" aria-modal="true" aria-labelledby="wbs-switch-preflight-title">' +
+        '<div class="wbs-auto-modal-head"><div><div class="wbs-modal-title" id="wbs-switch-preflight-title">' + esc(text('切换前检查')) + '</div>' +
+        '<div class="wbs-switch-preflight-target">' + esc(name || uid || '') + '</div></div>' +
+        '<button type="button" class="wbs-auto-modal-close" data-switch-preflight-close title="' + escAttr(text('关闭')) + '" aria-label="' + escAttr(text('关闭')) + '"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3 3 13"/></svg></button></div>' +
+        '<div class="wbs-switch-preflight-body" role="status">' + esc(text('正在检查目标账号…')) + '</div>' +
+        '<div class="wbs-password-error" role="alert"></div>' +
+        '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-switch-preflight-cancel>' + esc(text('取消')) + '</button>' +
+        '<button class="wbs-modal-btn wbs-modal-ok" type="button" data-switch-preflight-confirm disabled>' + esc(text('确认切换')) + '</button></div></div>';
+      document.body.appendChild(mask);
+      var closed = false;
+      var confirmBtn = mask.querySelector('[data-switch-preflight-confirm]');
+      function close() {
+        if (closed) return;
+        closed = true;
+        mask.remove();
+        document.removeEventListener('keydown', onKey, true);
+        if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+      }
+      function onKey(event) {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
+      }
+      document.addEventListener('keydown', onKey, true);
+      mask.querySelectorAll('[data-switch-preflight-close],[data-switch-preflight-cancel]').forEach(function (node) { node.addEventListener('click', close); });
+      mask.addEventListener('click', function (event) { if (event.target === mask) close(); });
+      confirmBtn.addEventListener('click', function () {
+        if (confirmBtn.disabled) return;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = text('切换中…');
+        close();
+        try { onConfirm(); } catch (_) {}
+      });
+      function row(label, valueHtml, warn) {
+        return '<div class="wbs-switch-preflight-row"' + (warn ? ' data-tone="warn"' : '') + '>' +
+          '<span class="wbs-switch-preflight-label">' + esc(label) + '</span>' +
+          '<span class="wbs-switch-preflight-value">' + valueHtml + '</span></div>';
+      }
+      function timeText(value) {
+        var ts = Number(value);
+        if (!isFinite(ts) || ts <= 0) return '';
+        try { return fmtDateTimeSeconds(ts); } catch (_) { return new Date(ts).toLocaleString(); }
+      }
+      function renderPreflight(data) {
+        var account = data.account || {};
+        var rows = [];
+        var expiry = timeText(account.tokenExpiresAt);
+        var credential = account.identityExpired
+          ? esc(text('已过期，需要重新登录'))
+          : (expiry ? esc(text('有效（有效期至 {time}）').replace('{time}', expiry)) : esc(text('有效')));
+        rows.push(row(text('登录凭据'), credential, account.identityExpired));
+        var credits = data.credits;
+        var creditText = credits
+          ? (credits.unlimited ? esc(text('不限量')) : (credits.total === null || credits.total === undefined ? esc(text('缓存暂无')) : esc(fmtCredits(credits.total))))
+          : esc(text('缓存暂无'));
+        rows.push(row(text('积分'), creditText));
+        var limits = Array.isArray(data.rateLimits) ? data.rateLimits : [];
+        var limitText = limits.length ? limits.map(function (item) {
+          var model = esc(String(item.modelName || item.modelId || ''));
+          var reset = timeText(item.resetAt);
+          return model + (reset ? ' · ' + esc(reset) : '');
+        }).join(' · ') : esc(text('当前无限制记录'));
+        rows.push(row(text('模型限制'), limitText, limits.length > 0));
+        var freeModels = Array.isArray(data.freeModels) ? data.freeModels : [];
+        var quotaMap = data.quotas && typeof data.quotas === 'object' ? data.quotas : {};
+        var quotaParts = freeModels.map(function (model) {
+          var quotaText = freeModelQuotaText(model.id ? quotaMap[model.id] : null);
+          return esc(String(model.name || model.id || '')) + (quotaText ? esc(quotaText) : '');
+        });
+        rows.push(row(text('免费模型额度'), quotaParts.length ? quotaParts.join(' · ') : esc(text('无可用免费限时模型'))));
+        var sync = data.autoCopy || {};
+        var syncText;
+        if (sync.allSessions) syncText = text('同步全部会话');
+        else if (Number(sync.sessions) > 0 || Number(sync.workspaces) > 0) {
+          syncText = text('标记 {n} 个会话、{w} 个工作区').replace('{n}', String(Number(sync.sessions) || 0)).replace('{w}', String(Number(sync.workspaces) || 0));
+        } else syncText = text('未标记会话');
+        if (data.pendingAutoCopy) syncText += ' · ' + text('有正在等待的同步任务');
+        rows.push(row(text('会话同步'), esc(syncText)));
+        var persona = data.persona || {};
+        var personaText;
+        if (persona.mode === 'shared') {
+          var primary = null;
+          if (persona.primaryUid) {
+            primary = (state.accounts || []).find(function (item) { return item.uid === persona.primaryUid; });
+          }
+          personaText = esc(text('共享主账号') + (primary ? ' · ' + (primary.nickname || primary.uid) : ''));
+        } else personaText = esc(text(persona.mode === 'independent' ? '各账号独立' : '未设置'));
+        rows.push(row(text('个性化'), personaText));
+        var body = mask.querySelector('.wbs-switch-preflight-body');
+        body.removeAttribute('role');
+        body.innerHTML = '<div class="wbs-switch-preflight-list">' + rows.join('') + '</div>';
+        confirmBtn.disabled = false;
+      }
+      api('/api/switch/preflight?uid=' + encodeURIComponent(String(uid || ''))).then(function (data) {
+        if (closed) return;
+        if (!data || data.ok === false) throw new Error((data && data.error) || text('加载失败'));
+        renderPreflight(data);
+      }).catch(function (error) {
+        if (closed) return;
+        var body = mask.querySelector('.wbs-switch-preflight-body');
+        body.textContent = (error && error.message) || text('加载失败');
+        mask.querySelector('[role="alert"]').textContent = '';
+      });
+    }
+
     function render(data) {
       var previous = state.accounts;
       var currentChanged = previous.length > 0 && (state.current && state.current.uid) !== (data.current && data.current.uid);
@@ -19006,6 +19199,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         // 版本标签：个人账号显示「个人版」；企业账号显示企业名称（enterpriseName），缺省回退「企业」。
         var editionBadge = a.type === 'personal' ? '个人版' : (a.enterpriseName ? a.enterpriseName : (a.type ? '企业' : ''));
         var badge = editionBadge ? '<span class="wbs-badge">' + esc(editionBadge) + '</span>' : '';
+        var groupBadge = a.group ? '<span class="wbs-badge wbs-group-badge" title="分组">' + esc(a.group) + '</span>' : '';
         var checkinBadge = checkinBadgeHtml(a);
         var modelRateLimitBadge = typeof modelRateLimitBadgeHtml === 'function' ? modelRateLimitBadgeHtml(a) : '';
         var invalidAuthBadge = a.authValid === false ? '<span class="wbs-badge wbs-auth-invalid">认证数据无效</span>' : '';
@@ -19026,7 +19220,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var idVal = accountDisplayId(a, state.mask);
         card.innerHTML =
           '<div class="wbs-info">' +
-          '<div class="wbs-row1"><div class="wbs-name-group"><button type="button" class="wbs-account-name" data-uid="' + escAttr(a.uid) + '" aria-label="查看或编辑账号备注" aria-haspopup="dialog" aria-controls="wbs-account-note-popover" aria-expanded="false"><span class="wbs-name">' + esc(nameVal) + '</span><span class="wbs-account-name-edit" aria-hidden="true">' + MODEL_EDIT_SVG + '</span></button>' + badge + dailyRingsHtml(a) + checkinBadge + modelRateLimitBadge + invalidAuthBadge + '</div>' + ops + '</div>' +
+          '<div class="wbs-row1"><div class="wbs-name-group"><button type="button" class="wbs-account-name" data-uid="' + escAttr(a.uid) + '" aria-label="查看或编辑账号备注" aria-haspopup="dialog" aria-controls="wbs-account-note-popover" aria-expanded="false"><span class="wbs-name">' + esc(nameVal) + '</span><span class="wbs-account-name-edit" aria-hidden="true">' + MODEL_EDIT_SVG + '</span></button>' + badge + groupBadge + dailyRingsHtml(a) + checkinBadge + modelRateLimitBadge + invalidAuthBadge + '</div>' + ops + '</div>' +
           '<div class="wbs-meta wbs-secondary-row">' +
           '<div class="wbs-mi wbs-phone-cell' + (isUinMode ? ' wbs-uin-cell' : '') + '"><span class="wbs-lbl">' + idLbl + '</span><span class="wbs-val">' + esc(idVal) + '</span></div>' +
           '<div class="wbs-mi wbs-token-cell"><span class="wbs-lbl">有效期至</span><span class="wbs-val' + (ts.warn ? ' wbs-warn' : '') + '">' + esc(ts.label) + '</span></div>' +
@@ -19036,71 +19230,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         list.appendChild(card);
       });
       applyAccountMask();
-      // 切换按钮：两击确认（第一次点击进入确认态，3s 内再点才真正切换，防止误触）
+      // 切换按钮：先弹出目标账号体检弹窗，确认后再执行切换。
       list.querySelectorAll('.wbs-acc-switch').forEach(function (btn) {
-        var armed = false;
-        var armedTimer = null;
-        var switchTitle = btn.getAttribute('title');
         btn.addEventListener('click', function () {
           if (btn.disabled) return;
-          if (!armed) {
-            armed = true;
-            btn.classList.add('armed');
-            btn.setAttribute('title', '再次点击确认切换');
-            var needsLogin = state.accounts.some(function (a) {
-              return a.uid === btn.dataset.uid && (isIdentityExpired(a) || a.creditExpired);
-            });
-            toast('再次点击确认切换为「' + btn.dataset.name + '」' + (needsLogin ? '，可能需要重新登录' : ''), false, root);
-            clearTimeout(armedTimer);
-            armedTimer = setBuildTimeout(function () {
-              armed = false;
-              btn.classList.remove('armed');
-              btn.setAttribute('title', switchTitle);
-            }, 3000);
-            return;
-          }
-          clearTimeout(armedTimer);
-          armed = false;
-          btn.classList.remove('armed');
-          btn.disabled = true;
-          var prevTitle = switchTitle;
-          btn.setAttribute('title', '切换中…');
-          api('/api/switch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              uid: btn.dataset.uid,
-              reload: true,
-              currentConversationId: acSwitchConversationId(),
-            }),
-          })
-            .then(function (r) {
-              var autoCopy = r && r.autoCopy;
-              var automationSync = r && r.automationSync;
-              var officialAutomationSync = r && r.officialAutomationSync;
-              var automationCopied = (automationSync && automationSync.copied || 0) + (officialAutomationSync && officialAutomationSync.copied || 0);
-              var automationChanged = automationCopied + (officialAutomationSync && officialAutomationSync.updated || 0) + (officialAutomationSync && officialAutomationSync.removed || 0);
-              var automationError = (automationSync && automationSync.error) || (officialAutomationSync && officialAutomationSync.error);
-              // WorkBuddy 5.13+ 主进程不会重读登录文件：daemon 会返回 restartRequired，
-              // 此时必须提示用户重启，不能继续显示“已切换”的成功 toast。
-              if (r.restartRequired) {
-                showSwitchRestartModal();
-              } else {
-                // 兜底文案优先用 daemon 返回的 hint：codebuddy 走原生会话替换，切换即时生效
-                // （无需重启/刷新），"重启后生效"只适用于 WorkBuddy 文件替换且 CDP 刷新失败的场景。
-                toast(
-                  automationError ? '已切换为「' + (r.nickname || r.uid) + '」，' + automationError : r.reloaded
-                    ? (automationChanged ? '已切换为「' + (r.nickname || r.uid) + '」，' + t('已同步定时任务') : autoCopy && autoCopy.jobId ? '已切换为「' + (r.nickname || r.uid) + '」，正在同步已标记会话…' : '已切换为「' + (r.nickname || r.uid) + '」，开始领取积分…')
-                    : (r.hint || '已切换为「' + (r.nickname || r.uid) + '」，重启后生效'),
-                  !!automationError,
-                  root
-                );
-              }
-              if (autoCopy && autoCopy.jobId) pollAutoCopyJob(autoCopy.jobId, r.nickname || r.uid);
-              setBuildTimeout(refresh, 1500);
-            })
-            .catch(function (e) { toast('切换失败: ' + e.message, true, root); })
-            .finally(function () { btn.disabled = false; btn.setAttribute('title', prevTitle || '切换'); });
+          openSwitchPreflight(btn.dataset.uid, btn.dataset.name, function () { runAccountSwitch(btn); });
         });
       });
       // 删除按钮：二次确认（永久删除本地备份）
@@ -20960,6 +21094,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-free-model{white-space:normal}',
     '.wbs-free-model-quota{margin-left:2px;font-weight:500;color:var(--wb-color-text-secondary,#666);white-space:nowrap}',
     '.wbs-free-model-quota.is-empty{color:var(--wb-color-text-primary,#1f1f1f);font-weight:600}',
+    '.wbs-group-badge{background:var(--wb-bg-tertiary,#f5f5f5);color:var(--wb-color-text-secondary,#666)}',
+    '.wbs-account-group-input{width:96px;min-width:0;margin-left:auto;padding:3px 6px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:6px;background:var(--wb-bg-secondary,#fff);color:var(--wb-color-text-primary,#1f1f1f);font:inherit;font-size:11px}',
+    '.wbs-account-group-input::placeholder{color:var(--wb-color-text-secondary,#999)}',
+    '.wbs-switch-preflight{box-sizing:border-box;width:420px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);display:flex;flex-direction:column;gap:0}',
+    '.wbs-switch-preflight-target{margin-top:3px;font-size:11px;color:var(--wb-color-text-secondary,#666)}',
+    '.wbs-switch-preflight-body{margin:10px 0 0;font-size:12px;line-height:1.55;color:var(--wb-color-text-secondary,#666);overflow-wrap:anywhere}',
+    '.wbs-switch-preflight-list{display:flex;flex-direction:column;gap:6px}',
+    '.wbs-switch-preflight-row{display:flex;align-items:flex-start;gap:10px;padding:6px 8px;border:1px solid var(--wb-border-subtle,#eee);border-radius:8px;background:var(--wb-bg-secondary,#fafafa)}',
+    '.wbs-switch-preflight-label{flex:0 0 84px;color:var(--wb-color-text-secondary,#666)}',
+    '.wbs-switch-preflight-value{flex:1;min-width:0;color:var(--wb-color-text-primary,#1f1f1f);font-weight:600;overflow-wrap:anywhere}',
+    '.wbs-switch-preflight-row[data-tone="warn"] .wbs-switch-preflight-value{font-weight:700;text-decoration:underline;text-decoration-color:var(--wb-border-hover,#d5d5d5);text-underline-offset:2px}',
+    '.wbs-transfer-checkbox{display:flex;align-items:center;gap:6px;margin:8px 0 2px;font-size:12px;color:var(--wb-color-text-primary,#1f1f1f);cursor:pointer}',
     '.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;flex-shrink:0}',
     '.wbs-logout-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-default,#d5d5d5)}',
     '.wbs-logout-btn.armed{background:#f53f3f;color:#fff;border-color:#f53f3f}',

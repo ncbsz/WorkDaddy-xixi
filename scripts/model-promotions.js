@@ -89,26 +89,34 @@ function parseActiveFreeModelNames(config, now) {
 // Map POST /v2/chat/rate-limit/progress payloads to per-model remaining quota.
 // WorkBuddy reports `percent` as USED percent; status follows its model-quota
 // vocabulary: normal | exhausted | pending_auth | authorized.
-function normalizeFreeQuotaProgress(payload, requested) {
+function normalizeFreeQuotaProgress(payload, requested, now = Date.now()) {
   const out = {};
   if (!payload || typeof payload !== 'object' || Number(payload.code) !== 0) return out;
   const data = payload.data && typeof payload.data === 'object' ? payload.data : null;
   const list = data && Array.isArray(data.models) ? data.models : [];
   const wanted = Array.isArray(requested) && requested.length ? new Set(requested) : null;
+  const at = Number.isFinite(Number(now)) ? Number(now) : Date.now();
   for (const item of list) {
     if (!item || typeof item.model !== 'string' || !item.model) continue;
     if (wanted && !wanted.has(item.model)) continue;
     const status = typeof item.status === 'string' && item.status.trim() ? item.status.trim() : 'normal';
     const usedRaw = Number(item.percent);
     const used = Number.isFinite(usedRaw) ? Math.max(0, Math.min(100, Math.floor(usedRaw))) : 0;
+    const resetRaw = Number(item.reset_at);
+    const resetAt = Number.isFinite(resetRaw) && resetRaw > 0 ? resetRaw * 1000 : null;
+    // Past the reset time the window has restarted: the client treats the
+    // quota as unused (100% left) even before the server sends a fresh record.
+    if (resetAt !== null && at >= resetAt) {
+      out[item.model] = { remainingPercent: 100, exhausted: false, creditUsing: false, resetAt: null };
+      continue;
+    }
     const creditUsing = status === 'authorized';
     const exhausted = status === 'exhausted' || status === 'pending_auth' || (status === 'normal' && used >= 100);
-    const resetRaw = Number(item.reset_at);
     out[item.model] = {
       remainingPercent: exhausted || creditUsing ? 0 : Math.max(0, 100 - used),
       exhausted,
       creditUsing,
-      resetAt: Number.isFinite(resetRaw) && resetRaw > 0 ? resetRaw * 1000 : null,
+      resetAt,
     };
   }
   return out;
