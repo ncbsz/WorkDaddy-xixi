@@ -12,15 +12,16 @@ WorkDaddy 通过 **Chrome DevTools Protocol (CDP)** 连接运行中的 [WorkBudd
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.6），遵循 AGPL-3.0-or-later 许可。
+> **项目来源**：WorkDaddy 最初由 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 创建，后续由社区分支 [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) 延续维护；本仓库是独立维护版本（当前 1.6.7），遵循 AGPL-3.0-or-later 许可。
 
 > [!IMPORTANT]
 > **维护范围**：本仓库仅开发与维护 **WorkDaddy（WorkBuddy 国内版 `workbuddy-cn`，Windows）**；不开发或发布其他产品。运行环境为 Windows 10/11 + WorkBuddy 国内版。
 
 ---
 
-## 当前版本（1.6.6）
+## 当前版本（1.6.7）
 
+- **本地模型 API（模型网关）**：在「模型」页新增「本地模型 API」卡片与弹窗，可一键开启并复制地址与本地 API Key。开启后在本机 `127.0.0.1` 提供 OpenAI 兼容 `/v1/chat/completions`、Anthropic 兼容 `/v1/messages`、OpenAI Responses `/v1/responses` 与 `/v1/models`，供 Claude Code、Codex、CC Switch 等客户端接入；请求使用当前 WorkDaddy 账号的登录态与积分转发到 WorkBuddy 官方云端，鉴权、限流、计费与风控仍由官方完成。默认模型为 `deepseek-v4.1-flash`，Claude / Codex 的模型名会自动映射到默认模型；切换账号后新请求自动跟随新账号，无需更换 Key。仅本机可访问，日志不记录提示词与密钥。
 - **同步个性化（固定主账号）**：在「账号设置 → 同步个性化」中，所有账号共用主账号的个性化设置与长期记忆档案（User Memory Profile，`~/.workbuddy/memory/<uid>_memory.md`）。仅主账号的修改会同步到其他账号；切换账号、更换主账号或保存设置时，其他账号副本会被主账号内容覆盖并自动备份。
 - **主账号始终可选、回显与更换**：「主账号（个性化设置来源）」选择器始终显示并回显当前主账号；在「各账号独立」模式下直接选择主账号会自动切换为「所有账号共享」。主账号档案不可用时回退到共享基准副本，不阻断切换。
 - **长期记忆档案同步**：目标账号的 `RAW_JSON` 中 `uid` 改写为目标账号，主账号自身档案不改写；备份保存在 `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`，共享基准快照为 `persona\shared-memory.md`。
@@ -113,13 +114,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # 生成 Windows staging ZIP（含内置 Node.js 运行时与 Go 编译的启动器）
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.7 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # 编译 Setup.exe 与 Portable ZIP
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.7 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 产物输出到 `release/windows/`：`WorkDaddy-Setup-x.y.z.exe` 与 `WorkDaddy-Portable-x.y.z.zip`。`*-win64.zip` 仅为安装器构建的临时输入，不作发布包。

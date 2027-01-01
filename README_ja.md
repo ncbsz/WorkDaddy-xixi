@@ -12,15 +12,16 @@ WorkDaddy は **Chrome DevTools Protocol（CDP）** を通じて、実行中の 
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **プロジェクトの出典**：WorkDaddy は [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) によって作成され、その後コミュニティリポジトリ [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) に引き継がれました。本リポジトリは独立メンテナンス版です（現在 1.6.6）。AGPL-3.0-or-later ライセンスに従います。
+> **プロジェクトの出典**：WorkDaddy は [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) によって作成され、その後コミュニティリポジトリ [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy) に引き継がれました。本リポジトリは独立メンテナンス版です（現在 1.6.7）。AGPL-3.0-or-later ライセンスに従います。
 
 > [!IMPORTANT]
 > **メンテナンス範囲**：本リポジトリは **WorkDaddy（WorkBuddy 中国本土版 `workbuddy-cn`、Windows）** のみを開発・更新し、その他の製品の開発・配布は行いません。動作環境は Windows 10/11 と WorkBuddy 中国本土版です。
 
 ---
 
-## 現在のバージョン（1.6.6）
+## 現在のバージョン（1.6.7）
 
+- **ローカルモデル API（モデルゲートウェイ）：** 「モデル」ページに「ローカルモデル API」カードとダイアログを追加しました。有効化すると、ローカル API キーとベース URL をコピーできます。`127.0.0.1` 上で OpenAI 互換の `/v1/chat/completions`、Anthropic 互換の `/v1/messages`、OpenAI Responses の `/v1/responses`、および `/v1/models` を提供し、Claude Code、Codex、CC Switch などのクライアントから利用できます。リクエストは現在の WorkDaddy アカウントのログイン状態とクレジットで WorkBuddy の公式クラウド API に転送され、認証・レート制限・課金・リスク判定は公式側で行われます。既定モデルは `deepseek-v4.1-flash` で、Claude / Codex のモデル名は自動的に既定モデルへマッピングされます。アカウントを切り替えると、キーを変更せずに新しいリクエストが新しいアカウントに従います。ローカル専用で、プロンプトやキーはログに記録されません。
 - **パーソナライズの同期（固定プライマリアカウント）：** 「アカウント設定 → パーソナライズを同期」で、すべてのアカウントがプライマリアカウントのパーソナライズ設定と長期記憶プロファイル（User Memory Profile、`~/.workbuddy/memory/<uid>_memory.md`）を共有します。プライマリアカウントでの変更だけが同期され、アカウントの切り替え、プライマリアカウントの変更、設定の保存時に、他のアカウントはプライマリアカウントの内容で上書きされ、自動的にバックアップされます。
 - **プライマリアカウントは常に選択・表示・変更可能：** 「プライマリアカウント（パーソナライズの同期元）」の選択肢は常に表示され、現在のプライマリアカウントを示します。「アカウントごとに独立」の状態でプライマリアカウントを選ぶと、自動的に「すべてのアカウントで共有」に切り替わります。プライマリアカウントのプロファイルが利用できない場合は共有ベースラインのコピーにフォールバックし、切り替えを止めません。
 - **長期記憶プロファイルの同期：** 対象アカウントの `RAW_JSON` 内の `uid` を対象アカウントに書き換え、プライマリアカウント自身のファイルは変更しません。バックアップは `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\` に保存され、共有ベースラインのスナップショットは `persona\shared-memory.md` です。
@@ -113,13 +114,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # Windows のステージング ZIP を生成（Node.js ランタイムと Go でビルドしたランチャーを同梱）
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.7 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # Setup.exe と Portable ZIP をビルド
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.7 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 出力は `release/windows/` の `WorkDaddy-Setup-x.y.z.exe` と `WorkDaddy-Portable-x.y.z.zip` です。`*-win64.zip` はインストーラーのビルド用の一時的な入力であり、配布パッケージではありません。

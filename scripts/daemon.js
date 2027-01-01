@@ -31,7 +31,8 @@ const { accountIdentity, createSessionAccountResolver } = require('./account-ide
 const { sanitizeSessionCopyError } = require('./session-copy-error');
 const net = require('net');
 const { inspectPersona, copyPersona, readPersonaSettings, listPersonaSources, configurePersona, dismissPersonaNotice, syncSharedPersonaForSwitch, restoreSharedMemoryProfile } = require('./persona.js');
-const { listActiveFreeModels, normalizeFreeQuotaProgress } = require('./model-promotions.js');
+const { listActiveFreeModels, normalizeFreeQuotaProgress, listConfiguredModels } = require('./model-promotions.js');
+const { createModelGateway } = require('./model-gateway.js');
 let sessionSync = require('./session-sync.js');
 const { createSessionPinSync, readPinsInRenderer, applyPinsInRenderer } = require('./session-pin-sync');
 const {createCodeBuddyFiles, findNativeTranscripts} = require('./codebuddy-files.js');
@@ -605,8 +606,8 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // SemVer 2.0.0：PATCH 只放修复；兼容新增功能用 MINOR（1.3.0 起按此执行）。
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
-const DAEMON_VERSION = '1.6.6';
-const DAEMON_BUILD_ID = 'release-1.6.6-xixi-2468';
+const DAEMON_VERSION = '1.6.7';
+const DAEMON_BUILD_ID = 'release-1.6.7-xixi-model-gateway';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -833,6 +834,7 @@ const updateState = {
   source: null, // 本次/上次检查成功的更新源（github | gitee），用于粘性优先与面板展示
 };
 let updateTimer = null;
+let modelGateway = null;
 let updateDownloadPromise = null;
 let updateApplyPromise = null;
 
@@ -11005,6 +11007,34 @@ async function freeModelQuotaSnapshot() {
   }
 }
 
+function currentGatewayAuthToken() {
+  try {
+    const resolution = resolveCurrentAuth();
+    if (!resolution.file || resolution.ambiguous) return null;
+    const cur = readAuthFile(resolution.file);
+    const token = wdCompatAuthToken(cur && cur.raw && cur.raw.auth) || '';
+    if (!token) return null;
+    return { token, uid: cur.accountId || cur.uid || '', nickname: cur.nickname || '' };
+  } catch (error) {
+    log('[model-gateway] 读取当前账号登录态失败: ' + error.message);
+    return null;
+  }
+}
+
+function listGatewayModels() {
+  const free = new Set(listActiveFreeModels(PROFILE.dataRoot).map((model) => model.id));
+  const models = listConfiguredModels(PROFILE.dataRoot).map((model) => ({
+    id: model.id,
+    name: model.name,
+    free: free.has(model.id),
+  }));
+  const def = 'deepseek-v4.1-flash';
+  if (!models.some((model) => model.id === def)) {
+    models.unshift({ id: def, name: 'DeepSeek-V4.1-Flash', free: free.has(def) });
+  }
+  return models;
+}
+
 async function switchPreflightSnapshot(rawUid) {
   const uid = String(rawUid || '').trim();
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('无效的账号');
@@ -12245,6 +12275,32 @@ function handleApi(req, res) {
     return freeModelQuotaSnapshot()
       .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
       .catch((error) => json(res, 200, { ok: false, error: error.message }));
+  }
+
+  if (req.method === 'GET' && p === '/api/model-gateway') {
+    try {
+      return json(res, 200, Object.assign({ ok: true }, modelGateway ? modelGateway.status() : { enabled: false, running: false }));
+    } catch (error) {
+      return json(res, 500, { ok: false, error: error.message });
+    }
+  }
+
+  if (req.method === 'POST' && p === '/api/model-gateway') {
+    return readBody(req).then(async (body) => {
+      if (!modelGateway) return json(res, 500, { ok: false, error: '模型网关尚未初始化' });
+      try {
+        return json(res, 200, Object.assign({ ok: true }, await modelGateway.updateConfig(body || {})));
+      } catch (error) {
+        return json(res, 400, { ok: false, error: error.message });
+      }
+    });
+  }
+
+  if (req.method === 'POST' && p === '/api/model-gateway/reset-key') {
+    if (!modelGateway) return json(res, 500, { ok: false, error: '模型网关尚未初始化' });
+    return modelGateway.resetKey()
+      .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
+      .catch((error) => json(res, 500, { ok: false, error: error.message }));
   }
 
   // 查询指定账号的剩余积分（v2 全量资源 Account 汇总）
@@ -14781,6 +14837,15 @@ if (PROFILE.capabilities.builtinAutomations === false) {
 }
 restoreSleepMode();
 startServer();
+modelGateway = createModelGateway({
+  dataDir: DATA_DIR,
+  apiHost: PROFILE.apiHost || '',
+  defaultModel: 'deepseek-v4.1-flash',
+  getAccessToken: currentGatewayAuthToken,
+  listModels: listGatewayModels,
+  log,
+});
+modelGateway.start().catch((error) => log('[model-gateway] 启动异常: ' + error.message));
 cdpLoop();
 if (codeBuddyNative) setInterval(() => { if (!accountSwitchInProgress) scheduleBackup('native-auth'); }, 15000);
 // Migrate legacy target row baselines off the switch hot path. This is a
@@ -14814,6 +14879,7 @@ if (!IS_PORTABLE_WIN) {
 process.on('SIGTERM', () => {
   log('收到 SIGTERM，退出');
   try { if (personaMemoryWatcher) personaMemoryWatcher.close(); } catch (_) {}
+  try { if (modelGateway) modelGateway.stop(); } catch (_) {}
   try { if (codeBuddyNative) codeBuddyNative.close(); } catch (_) {}
   releaseDaemonLock();
   try { stopCaffeinate(); } catch (_) {}
@@ -14824,6 +14890,7 @@ process.on('SIGTERM', () => {
 });
 process.on('SIGINT', () => {
   try { if (personaMemoryWatcher) personaMemoryWatcher.close(); } catch (_) {}
+  try { if (modelGateway) modelGateway.stop(); } catch (_) {}
   try { if (codeBuddyNative) codeBuddyNative.close(); } catch (_) {}
   releaseDaemonLock();
   process.exit(0);

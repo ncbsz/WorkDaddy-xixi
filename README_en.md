@@ -12,15 +12,16 @@ WorkDaddy connects to the running [WorkBuddy](https://www.workbuddy.cn/) desktop
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.13-green)
 
 > [!NOTE]
-> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.6), licensed under AGPL-3.0-or-later.
+> **Project origin**: WorkDaddy was originally created by [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) and later continued by the community repository [Ghost64847/WorkDaddy](https://github.com/Ghost64847/WorkDaddy). This repository is an independent maintenance fork (currently 1.6.7), licensed under AGPL-3.0-or-later.
 
 > [!IMPORTANT]
 > **Maintenance scope**: This repository develops and maintains only **WorkDaddy (WorkBuddy mainland edition, `workbuddy-cn`, Windows)** and does not develop or publish other products. The runtime environment is Windows 10/11 with WorkBuddy mainland edition.
 
 ---
 
-## Current version (1.6.6)
+## Current version (1.6.7)
 
+- **Local model API (model gateway):** the Models page now includes a **Local model API** card and dialog where you can enable the gateway and copy its local base URLs and API key. It serves OpenAI-compatible `/v1/chat/completions`, Anthropic-compatible `/v1/messages`, OpenAI Responses `/v1/responses`, and `/v1/models` on `127.0.0.1` for clients such as Claude Code, Codex, and CC Switch. Requests are forwarded to the official WorkBuddy cloud API with the current WorkDaddy account's login state and credits, so authentication, rate limits, billing, and risk checks remain on the official side. The default model is `deepseek-v4.1-flash`; Claude/Codex model names are mapped to it automatically. After switching accounts, new requests follow the new account without changing the key. The gateway is local-only and never logs prompts or keys.
 - **Personalization sync (fixed primary account):** in **Account settings → Sync personalization**, every account shares the primary account's personalization files and long-term memory profile (User Memory Profile, `~/.workbuddy/memory/<uid>_memory.md`). Only edits on the primary account sync; when switching accounts, changing the primary account, or saving settings, other accounts are overwritten with the primary account's content and backed up automatically.
 - **Primary account always selectable, shown, and replaceable:** the **Primary account (personalization source)** selector is always visible and shows the current primary account. Picking a primary account while in independent mode automatically switches to shared mode. If the primary account's profile is unavailable, sync falls back to the shared baseline copy without blocking the switch.
 - **Long-term memory profile sync:** the target account's `uid` is rewritten inside `RAW_JSON`, while the primary account's own file is left untouched. Backups are stored in `%APPDATA%\WorkDaddy\persona\backups\<uid>-memory\`; the shared baseline snapshot is `persona\shared-memory.md`.
@@ -113,13 +114,13 @@ git clone https://github.com/ncbsz/WorkDaddy-xixi.git
 cd WorkDaddy-xixi
 
 # Create the Windows staging ZIP (bundled Node.js runtime and Go-built launcher)
-WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.6 \
+WORKDADDY_BUILD_PROFILE=workbuddy-cn WORKDADDY_BUILD_VERSION=1.6.7 \
   WORKDADDY_GO=/path/to/go.exe WORKDADDY_PYTHON=/path/to/python.exe \
   bash scripts/build-win-zip.sh
 
 # Build Setup.exe and Portable ZIP
 powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1 \
-  -Profile workbuddy-cn -Version 1.6.6 -IsccPath "C:\path\to\ISCC.exe"
+  -Profile workbuddy-cn -Version 1.6.7 -IsccPath "C:\path\to\ISCC.exe"
 ```
 
 Outputs go to `release/windows/`: `WorkDaddy-Setup-x.y.z.exe` and `WorkDaddy-Portable-x.y.z.zip`. `*-win64.zip` is only a temporary installer build input, not a release package.

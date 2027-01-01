@@ -17,6 +17,7 @@ const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const MAX_CANDIDATES = 4;
 
 let cache = { key: '', models: [] };
+let configuredCache = { key: '', models: [] };
 
 function shanghaiDate(now) {
   return new Date(now + SHANGHAI_OFFSET_MS).toISOString().slice(0, 10);
@@ -165,11 +166,53 @@ function listActiveFreeModelNames(dataRoot, options = {}) {
   return listActiveFreeModels(dataRoot, options).map((model) => model.name);
 }
 
+// Full list of cloud model ids/names from the cached product config, used by
+// the local model gateway for /v1/models and model-id validation. Local custom
+// models (custom-local:*) are excluded because they are not served by the
+// WorkBuddy cloud gateway.
+function parseConfiguredModels(config) {
+  const out = [];
+  const seen = new Set();
+  for (const model of (Array.isArray(config && config.models) ? config.models : [])) {
+    if (!model || typeof model !== 'object' || typeof model.id !== 'string' || !model.id) continue;
+    if (/^custom-local:/i.test(model.id)) continue;
+    if (seen.has(model.id)) continue;
+    seen.add(model.id);
+    const name = typeof model.name === 'string' && model.name.trim() ? model.name.trim() : model.id;
+    out.push({ id: model.id, name });
+  }
+  return out;
+}
+
+function listConfiguredModels(dataRoot) {
+  try {
+    const files = candidateCacheFiles(dataRoot);
+    if (!files.length) return [];
+    const newest = files[0];
+    let mtimeMs = 0;
+    try { mtimeMs = fs.statSync(newest).mtimeMs; } catch (_) {}
+    const key = newest + ':' + mtimeMs;
+    if (configuredCache.key === key) return configuredCache.models.map((model) => ({ ...model }));
+    for (const file of files) {
+      let config = null;
+      try { config = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { continue; }
+      if (!config || typeof config !== 'object' || !Array.isArray(config.models)) continue;
+      const models = parseConfiguredModels(config);
+      if (!models.length) continue;
+      configuredCache = { key, models };
+      return models.map((model) => ({ ...model }));
+    }
+  } catch (_) {}
+  return [];
+}
+
 module.exports = {
   CONFIG_CACHE_PATTERN,
   parseActiveFreeModels,
   parseActiveFreeModelNames,
+  parseConfiguredModels,
   normalizeFreeQuotaProgress,
   listActiveFreeModels,
   listActiveFreeModelNames,
+  listConfiguredModels,
 };
