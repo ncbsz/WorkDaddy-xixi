@@ -607,7 +607,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.7';
-const DAEMON_BUILD_ID = 'release-1.6.7-xixi-model-gateway-r5';
+const DAEMON_BUILD_ID = 'release-1.6.7-xixi-gateway-credits';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -11021,6 +11021,53 @@ function currentGatewayAuthToken() {
   }
 }
 
+// 网关请求完成后的积分刷新：官方计费与今日用量更新有延迟，这里做去抖 + 最小间隔
+// 合并刷新，只更新当前账号的积分缓存与今日用量，避免每个请求都去打官方接口。
+const GATEWAY_CREDIT_REFRESH_DELAY_MS = 2500;
+const GATEWAY_CREDIT_REFRESH_MIN_INTERVAL_MS = 15000;
+let gatewayCreditRefreshTimer = null;
+let gatewayCreditRefreshRunning = false;
+let gatewayCreditRefreshDirty = false;
+let gatewayCreditRefreshLastAt = 0;
+
+function scheduleGatewayCreditRefresh() {
+  gatewayCreditRefreshDirty = true;
+  if (gatewayCreditRefreshTimer || gatewayCreditRefreshRunning) return;
+  const wait = Math.max(
+    GATEWAY_CREDIT_REFRESH_DELAY_MS,
+    GATEWAY_CREDIT_REFRESH_MIN_INTERVAL_MS - (Date.now() - gatewayCreditRefreshLastAt),
+  );
+  gatewayCreditRefreshTimer = setTimeout(() => {
+    gatewayCreditRefreshTimer = null;
+    runGatewayCreditRefresh().catch(() => {});
+  }, wait);
+  if (gatewayCreditRefreshTimer.unref) gatewayCreditRefreshTimer.unref();
+}
+
+async function runGatewayCreditRefresh() {
+  if (gatewayCreditRefreshRunning || !gatewayCreditRefreshDirty) return;
+  gatewayCreditRefreshDirty = false;
+  const auth = currentGatewayAuthToken();
+  if (!auth || !auth.uid) return;
+  const file = accountBackupFile(auth.uid);
+  if (!file || !fs.existsSync(file)) return;
+  gatewayCreditRefreshRunning = true;
+  try {
+    const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8'))); // [wd-compat]
+    const accountMeta = listAccounts(DATA_DIR).find((account) => String(account.uid) === String(auth.uid));
+    if (isAccountIdentityExpired(accountMeta)) return;
+    const result = await fetchCredits(auth.token, raw.account || {});
+    accountCreditCache.set(auth.uid, result);
+    await syncCurrentCreditUsage(auth.uid, auth.token).catch((error) => log('[model-gateway] 同步今日用量失败: ' + error.message));
+    gatewayCreditRefreshLastAt = Date.now();
+  } catch (error) {
+    log('[model-gateway] 刷新积分失败: ' + error.message);
+  } finally {
+    gatewayCreditRefreshRunning = false;
+    if (gatewayCreditRefreshDirty) scheduleGatewayCreditRefresh();
+  }
+}
+
 function listGatewayModels() {
   const free = new Set(listActiveFreeModels(PROFILE.dataRoot).map((model) => model.id));
   const models = listConfiguredModels(PROFILE.dataRoot).map((model) => ({
@@ -12278,11 +12325,28 @@ function handleApi(req, res) {
   }
 
   if (req.method === 'GET' && p === '/api/model-gateway') {
-    try {
-      return json(res, 200, Object.assign({ ok: true }, modelGateway ? modelGateway.status() : { enabled: false, running: false }));
-    } catch (error) {
-      return json(res, 500, { ok: false, error: error.message });
-    }
+    return Promise.resolve().then(async () => {
+      const payload = modelGateway ? modelGateway.status() : { enabled: false, running: false };
+      try {
+        const account = currentAccount();
+        if (account && account.uid) {
+          const cached = accountCreditCache.get(account.uid) || {};
+          const summary = {
+            uid: String(account.uid),
+            nickname: account.nickname || '',
+            credits: typeof cached.credits === 'number' && isFinite(cached.credits) ? cached.credits : null,
+            unlimited: !!cached.creditUnlimited,
+            todayUsage: null,
+          };
+          try {
+            const usage = await listDailyUsage([account], todayStr());
+            if (usage && usage[account.uid]) summary.todayUsage = usage[account.uid];
+          } catch (_) {}
+          payload.account = summary;
+        }
+      } catch (_) {}
+      return json(res, 200, Object.assign({ ok: true }, payload));
+    }).catch((error) => json(res, 500, { ok: false, error: error.message }));
   }
 
   if (req.method === 'POST' && p === '/api/model-gateway') {
@@ -14843,6 +14907,9 @@ modelGateway = createModelGateway({
   defaultModel: 'deepseek-v4.1-flash',
   getAccessToken: currentGatewayAuthToken,
   listModels: listGatewayModels,
+  onRequestFinished: (info) => {
+    if (info && Number(info.status) === 200) scheduleGatewayCreditRefresh();
+  },
   log,
 });
 modelGateway.start().catch((error) => log('[model-gateway] 启动异常: ' + error.message));

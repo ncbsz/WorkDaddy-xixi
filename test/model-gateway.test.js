@@ -286,6 +286,7 @@ test('normalizeChatMessages rewrites developer role to system and keeps other me
 test('gateway end-to-end with a mock upstream', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-gw-'));
   const calls = [];
+  const finished = [];
   const mockFetch = async (url, options) => {
     const body = JSON.parse(options.body);
     calls.push({ url, options, body });
@@ -323,6 +324,7 @@ test('gateway end-to-end with a mock upstream', async () => {
       { id: 'deepseek-v4-pro', name: 'DeepSeek-V4 Pro' },
     ],
     fetchImpl: mockFetch,
+    onRequestFinished: (info) => finished.push(info),
     port: 0,
     log: () => {},
   });
@@ -457,6 +459,15 @@ test('gateway end-to-end with a mock upstream', async () => {
     assert.ok(stat.stats.recent.length > 0);
     const recentChat = stat.stats.recent.find((x) => x.endpoint === '/v1/chat/completions' && !x.stream && x.status === 200);
     assert.ok(recentChat && recentChat.upstreamModel === 'deepseek-v4.1-flash-free', JSON.stringify(recentChat));
+    assert.equal(recentChat.free, true);
+    const doneChat = finished.find((x) => x.endpoint === '/v1/chat/completions' && x.status === 200 && !x.stream);
+    assert.ok(doneChat, 'onRequestFinished should fire for completed requests');
+    assert.equal(doneChat.uid, 'u1');
+    assert.equal(doneChat.free, true);
+    assert.equal(doneChat.inputTokens, 5);
+    assert.equal(doneChat.outputTokens, 1);
+    // 状态非 200 的请求同样回调，便于 daemon 区分是否需要刷新积分。
+    assert.ok(finished.some((x) => x.status === 429 && x.uid === 'u1'));
 
     // 11b) 配置（含 API Key）首次启动即落盘，重建实例后 Key 保持不变。
     const cfgFile = path.join(dir, 'model-gateway.json');

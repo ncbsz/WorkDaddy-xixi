@@ -1083,6 +1083,7 @@ function createModelGateway(options) {
   const getAccessToken = typeof options.getAccessToken === 'function' ? options.getAccessToken : async () => null;
   const listModelsFn = typeof options.listModels === 'function' ? options.listModels : () => [];
   const fetchImpl = typeof options.fetchImpl === 'function' ? options.fetchImpl : globalThis.fetch.bind(globalThis);
+  const onRequestFinished = typeof options.onRequestFinished === 'function' ? options.onRequestFinished : null;
   const clientVersion = String(options.clientVersion || process.env.WBSD_CLIENT_VERSION || DEFAULT_CLIENT_VERSION);
   const fixedPort = options.port;
 
@@ -1239,6 +1240,7 @@ function createModelGateway(options) {
       endpoint,
       model: entry.model || '',
       upstreamModel: entry.upstreamModel || '',
+      free: /-free$/i.test(String(entry.upstreamModel || '')),
       stream: !!entry.stream,
       status: entry.status,
       ms: entry.ms,
@@ -1255,15 +1257,28 @@ function createModelGateway(options) {
     stats.active += 1;
     let recorded = false;
     let upstreamModel = '';
+    let tokenInfo = null;
     const finishRecord = (status, usage, error) => {
       if (recorded) return;
       recorded = true;
       stats.active = Math.max(0, stats.active - 1);
       const u = usage ? normalizeUsage(usage) : { prompt_tokens: 0, completion_tokens: 0 };
+      const ms = Date.now() - started;
       recordRequest({
-        endpoint, model: echoModel, upstreamModel, stream, status, ms: Date.now() - started,
+        endpoint, model: echoModel, upstreamModel, stream, status, ms,
         inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens, error,
       });
+      if (onRequestFinished) {
+        try {
+          onRequestFinished({
+            endpoint, model: echoModel, upstreamModel,
+            free: /-free$/i.test(String(upstreamModel || '')), stream, status, ms,
+            inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens,
+            error: error ? String(error).slice(0, 200) : '',
+            uid: tokenInfo && tokenInfo.uid ? String(tokenInfo.uid) : '',
+          });
+        } catch (_) {}
+      }
     };
     const isAnthropic = mode === 'anthropic';
     const sendErr = (status, message, type) => {
@@ -1276,7 +1291,7 @@ function createModelGateway(options) {
     res.on('close', onClose);
     let timeout = null;
     try {
-      let tokenInfo = null;
+      tokenInfo = null;
       try { tokenInfo = await getAccessToken(); } catch (error) { tokenInfo = null; }
       const token = tokenInfo && tokenInfo.token;
       if (!token) {
