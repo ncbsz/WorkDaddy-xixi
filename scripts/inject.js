@@ -18892,9 +18892,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var previous = state.accounts;
       var currentChanged = previous.length > 0 && (state.current && state.current.uid) !== (data.current && data.current.uid);
       state.current = data.current;
+      state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       // Partial-slice tests evaluate render() without the helper definitions.
       if (typeof renderFreeModelStrip === 'function') renderFreeModelStrip(data.freeModels);
-      state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       state.accountOrder = data.accountOrder || state.accountOrder || { mode: 'expiry' };
       // 页面重载后还没有积分缓存，或刚切换账号：等本轮积分齐备后校正一次顺序。
       if (currentChanged || (!previous.length && state.accounts.some(function (account) { return !Array.isArray(account.creditSegments); }))) {
