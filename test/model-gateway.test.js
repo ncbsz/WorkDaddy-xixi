@@ -7,6 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+  normalizeUpstreamEffort,
+  effortFromAnthropicThinking,
   anthropicToChatRequest,
   createAnthropicTranslator,
   createChatAggregator,
@@ -225,6 +227,46 @@ test('estimateAnthropicInputTokens returns a positive estimate', () => {
   assert.ok(Number.isInteger(n) && n > 0);
 });
 
+test('reasoning effort maps Anthropic thinking, Codex reasoning and OpenAI reasoning_effort to upstream levels', () => {
+  assert.equal(normalizeUpstreamEffort('low'), 'low');
+  assert.equal(normalizeUpstreamEffort('minimal'), 'low');
+  assert.equal(normalizeUpstreamEffort('medium'), 'high');
+  assert.equal(normalizeUpstreamEffort('high'), 'high');
+  assert.equal(normalizeUpstreamEffort('xhigh'), 'max');
+  assert.equal(normalizeUpstreamEffort('ultra'), 'max');
+  assert.equal(normalizeUpstreamEffort('none'), '');
+  assert.equal(normalizeUpstreamEffort(''), '');
+  assert.equal(normalizeUpstreamEffort(undefined), '');
+  assert.equal(normalizeUpstreamEffort('weird-value'), '');
+
+  assert.equal(effortFromAnthropicThinking({ type: 'enabled', budget_tokens: 1024 }), 'low');
+  assert.equal(effortFromAnthropicThinking({ type: 'enabled', budget_tokens: 4096 }), 'high');
+  assert.equal(effortFromAnthropicThinking({ type: 'enabled', budget_tokens: 32000 }), 'max');
+  assert.equal(effortFromAnthropicThinking({ type: 'adaptive' }), 'high');
+  assert.equal(effortFromAnthropicThinking({ type: 'disabled' }), '');
+  assert.equal(effortFromAnthropicThinking(undefined), '');
+
+  const anthropic = anthropicToChatRequest({
+    model: 'claude-x', messages: [{ role: 'user', content: 'hi' }], thinking: { type: 'enabled', budget_tokens: 32000 },
+  }, { upstreamModel: 'deepseek-v4.1-flash' });
+  assert.equal(anthropic.chatBody.reasoning_effort, 'max');
+
+  const anthropicOff = anthropicToChatRequest({
+    model: 'claude-x', messages: [{ role: 'user', content: 'hi' }],
+  }, { upstreamModel: 'deepseek-v4.1-flash' });
+  assert.equal(anthropicOff.chatBody.reasoning_effort, undefined);
+
+  const responsesLow = responsesToChatRequest({
+    model: 'gpt-5-codex', input: 'hi', reasoning: { effort: 'low' },
+  }, { upstreamModel: 'deepseek-v4.1-flash' });
+  assert.equal(responsesLow.chatBody.reasoning_effort, 'low');
+
+  const responsesNone = responsesToChatRequest({
+    model: 'gpt-5-codex', input: 'hi', reasoning: { effort: 'none' },
+  }, { upstreamModel: 'deepseek-v4.1-flash' });
+  assert.equal(responsesNone.chatBody.reasoning_effort, undefined);
+});
+
 test('gateway end-to-end with a mock upstream', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-gw-'));
   const calls = [];
@@ -297,17 +339,19 @@ test('gateway end-to-end with a mock upstream', async () => {
     assert.equal(lastCall.options.headers.authorization, 'Bearer tok_test');
     assert.equal(lastCall.options.headers['x-ide-type'], 'WorkBuddy');
     assert.equal(lastCall.body.stream, true);
+    assert.equal(lastCall.body.reasoning_effort, undefined);
 
     // 4) OpenAI 流式 + 未知 claude 模型名回落到默认模型。
     const streamRes = await fetch(base + '/v1/chat/completions', {
       method: 'POST', headers: jsonHeaders,
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', messages: [{ role: 'user', content: 'ping' }], stream: true }),
+      body: JSON.stringify({ model: 'claude-sonnet-4-5', messages: [{ role: 'user', content: 'ping' }], stream: true, reasoning_effort: 'max' }),
     });
     const streamText = await streamRes.text();
     assert.equal(streamRes.status, 200);
     assert.ok(streamText.includes('data: [DONE]'));
     assert.ok(streamText.includes('"model":"claude-sonnet-4-5"'));
     assert.equal(calls[calls.length - 1].body.model, 'deepseek-v4.1-flash');
+    assert.equal(calls[calls.length - 1].body.reasoning_effort, 'max');
 
     // 5) Anthropic 流式（纯文本）。
     const aRes = await fetch(base + '/v1/messages', {
@@ -328,11 +372,13 @@ test('gateway end-to-end with a mock upstream', async () => {
         max_tokens: 1024,
         stream: true,
         tools: [{ name: 'Bash', description: 'run', input_schema: { type: 'object', properties: { cmd: { type: 'string' } } } }],
+        thinking: { type: 'enabled', budget_tokens: 32000 },
         messages: [{ role: 'user', content: 'run ls' }],
       }),
     });
     const tText = await tRes.text();
     assert.equal(tRes.status, 200);
+    assert.equal(calls[calls.length - 1].body.reasoning_effort, 'max');
     assert.ok(tText.includes('"name":"Bash"'));
     assert.ok(tText.includes('"partial_json":"{\\"x\\":1}"'));
     assert.ok(tText.includes('"stop_reason":"tool_use"'));
@@ -349,7 +395,7 @@ test('gateway end-to-end with a mock upstream', async () => {
     // 8) Responses 流式（Codex）。
     const rRes = await fetch(base + '/v1/responses', {
       method: 'POST', headers: jsonHeaders,
-      body: JSON.stringify({ model: 'gpt-5-codex', instructions: 'brief', input: 'hi', stream: true }),
+      body: JSON.stringify({ model: 'gpt-5-codex', instructions: 'brief', input: 'hi', stream: true, reasoning: { effort: 'xhigh' } }),
     });
     const rText = await rRes.text();
     assert.equal(rRes.status, 200);
@@ -357,6 +403,7 @@ test('gateway end-to-end with a mock upstream', async () => {
     assert.ok(rText.includes('event: response.output_text.delta'));
     assert.ok(rText.includes('event: response.completed'));
     assert.equal(calls[calls.length - 1].body.model, 'deepseek-v4.1-flash');
+    assert.equal(calls[calls.length - 1].body.reasoning_effort, 'max');
 
     // 9) count_tokens。
     const ctRes = await fetch(base + '/v1/messages/count_tokens', {

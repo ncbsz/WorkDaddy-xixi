@@ -42,6 +42,34 @@ function clampMaxTokens(value, fallback) {
   return Math.min(MAX_OUTPUT_TOKENS, Math.max(1, Math.floor(n)));
 }
 
+// Upstream /v2/chat/completions accepts `reasoning_effort` (low / high / max)
+// and only enables thinking when it is sent. Map common client spellings onto
+// those three levels; return '' when thinking should stay disabled.
+function normalizeUpstreamEffort(value) {
+  const s = String(value == null ? '' : value).trim().toLowerCase();
+  if (!s) return '';
+  if (s === 'none' || s === 'off' || s === 'disabled') return '';
+  if (s === 'minimal' || s === 'low') return 'low';
+  if (s === 'medium' || s === 'high' || s === 'auto') return 'high';
+  if (s === 'xhigh' || s === 'max' || s === 'ultra') return 'max';
+  return '';
+}
+
+// Anthropic's extended thinking uses a token budget; map it to low/high/max.
+function effortFromAnthropicThinking(thinking) {
+  if (!thinking || typeof thinking !== 'object') return '';
+  if (thinking.type === 'disabled' || thinking.type === 'none') return '';
+  if (thinking.type === 'adaptive') return 'high';
+  if (thinking.type !== 'enabled' && thinking.type !== undefined) return '';
+  const budget = Number(thinking.budget_tokens);
+  if (Number.isFinite(budget) && budget > 0) {
+    if (budget <= 2048) return 'low';
+    if (budget <= 8192) return 'high';
+    return 'max';
+  }
+  return thinking.type === 'enabled' ? 'high' : '';
+}
+
 function httpError(status, message, type) {
   const err = new Error(message);
   err.status = status;
@@ -212,6 +240,8 @@ function anthropicToChatRequest(body, ctx = {}) {
     const stop = body.stop_sequences.filter((s) => typeof s === 'string' && s).slice(0, 8);
     if (stop.length) chatBody.stop = stop;
   }
+  const effort = effortFromAnthropicThinking(body.thinking);
+  if (effort) chatBody.reasoning_effort = effort;
   return { chatBody, upstreamModel, echoModel: requestedModel, stream: body.stream === true };
 }
 
@@ -623,6 +653,8 @@ function responsesToChatRequest(body, ctx = {}) {
   }
   if (Number.isFinite(Number(body.temperature))) chatBody.temperature = Number(body.temperature);
   if (Number.isFinite(Number(body.top_p))) chatBody.top_p = Number(body.top_p);
+  const effort = normalizeUpstreamEffort(body.reasoning && body.reasoning.effort);
+  if (effort) chatBody.reasoning_effort = effort;
   return {
     chatBody,
     upstreamModel,
@@ -1421,6 +1453,8 @@ function createModelGateway(options) {
     }
     if (out.max_tokens === undefined && body.max_completion_tokens !== undefined) out.max_tokens = body.max_completion_tokens;
     if (out.max_tokens !== undefined) out.max_tokens = clampMaxTokens(out.max_tokens, 8192);
+    const effort = normalizeUpstreamEffort(body.reasoning_effort !== undefined ? body.reasoning_effort : (body.reasoning && body.reasoning.effort));
+    if (effort) out.reasoning_effort = effort;
     return out;
   }
 
@@ -1668,6 +1702,8 @@ module.exports = {
   DEFAULT_PORT,
   MAX_OUTPUT_TOKENS,
   clampMaxTokens,
+  normalizeUpstreamEffort,
+  effortFromAnthropicThinking,
   anthropicToChatRequest,
   convertAnthropicTools,
   convertAnthropicToolChoice,
