@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '最近请求': 'Recent requests', '暂无请求': 'No requests yet', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '剩余积分': 'Credits left', '今日消耗': 'Used today', '免费通道': 'Free tier', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code and Codex.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex or other compatible clients. Resetting the key invalidates the old key immediately.',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '最近请求': 'Recent requests', '暂无请求': 'No requests yet', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '剩余积分': 'Credits left', '今日消耗': 'Used today', '免费通道': 'Free tier', '各账号剩余积分': 'Remaining credits by account', '（当前）': ' (current)', '合计': 'Total', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code and Codex.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex or other compatible clients. Resetting the key invalidates the old key immediately.',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -8277,7 +8277,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-acct-stat"><span>账号数</span><strong id="wbs-acct-count">-</strong></div>' +
         '<button class="wbs-acct-eye" type="button" title="隐藏敏感信息" aria-label="隐藏敏感信息">' + EYE_SVG + '</button>' +
         '<span class="wbs-acct-stat-divider"></span>' +
-        '<div class="wbs-acct-stat"><span>总积分</span><strong id="wbs-acct-total">-</strong></div>' +
+        '<div class="wbs-acct-stat" id="wbs-acct-total-stat" tabindex="0" aria-label="总积分"><span>总积分</span><strong id="wbs-acct-total">-</strong></div>' +
         '<button class="wbs-acct-eye" type="button" data-act="credit-summary" title="汇总" aria-label="积分汇总" aria-expanded="false">' + CREDIT_SUMMARY_ICON + '</button>' +
         '<button class="wbs-acct-eye" type="button" data-act="model-rate-limit-summary" title="模型限制" aria-label="模型限制" aria-expanded="false">' + MODEL_RATE_LIMIT_ICON + '</button>' +
         '</div>' +
@@ -8295,6 +8295,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<input type="file" id="wbs-import-file" accept=".json,application/json" style="display:none">';
       root.querySelector('[data-act="account-more"]').addEventListener('click', openAccountOrderModal);
       setupCreditSummary();
+      setupCreditBalanceTip();
       setupDailyProgressPopover();
       setupAccountNotePopover();
       setupModelRateLimitPopover();
@@ -19631,6 +19632,55 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
     }
 
+    function creditBalanceStateText(a) {
+      if (isIdentityExpired(a) || a.creditExpired) return t('登录身份过期');
+      if (a.creditUnlimited) return t('不限量');
+      if (typeof a.credits === 'number' && isFinite(a.credits)) return fmtCredits(a.credits);
+      return t('缓存暂无');
+    }
+
+    function creditBalancesPopoverHtml() {
+      var accounts = state.accounts || [];
+      var currentUid = String(state.current && state.current.uid || '');
+      var rows = accounts.map(function (a) {
+        var isCurrent = currentUid && String(a.uid) === currentUid;
+        var name = accountDisplayName(a, state.mask);
+        var expired = isIdentityExpired(a) || a.creditExpired;
+        var unlimited = !expired && !!a.creditUnlimited;
+        var muted = expired || unlimited || !(typeof a.credits === 'number' && isFinite(a.credits));
+        return '<div class="wbs-credit-balance-row' + (isCurrent ? ' is-current' : '') + (muted ? ' is-muted' : '') + '">' +
+          '<span class="wbs-credit-balance-name">' + esc(name) + (isCurrent ? ' ' + esc(t('（当前）')) : '') + '</span>' +
+          '<b>' + esc(creditBalanceStateText(a)) + '</b></div>';
+      }).join('');
+      var total = state.creditSummaryValue === null || state.creditSummaryValue === undefined ? '-' : fmtCredits(state.creditSummaryValue);
+      return '<div class="wbs-daily-popover-head"><strong>' + esc(t('各账号剩余积分')) + '</strong><span>' + esc(t('账号数')) + ' ' + accounts.length + '</span></div>' +
+        '<div class="wbs-credit-balance-list">' + rows + '</div>' +
+        '<div class="wbs-credit-balance-total"><span>' + esc(t('合计')) + '</span><b>' + esc(total) + '</b></div>';
+    }
+
+    function setupCreditBalanceTip() {
+      var stat = accountsPane && accountsPane.querySelector('#wbs-acct-total-stat');
+      if (!stat) return;
+      var pinned = false;
+      function show() {
+        if (!state.accounts.length) return;
+        showStatusPopover(stat, creditBalancesPopoverHtml(), 'credit', 'below');
+      }
+      function hide() {
+        pinned = false;
+        hideStatusPopover(stat);
+      }
+      listen(stat, 'mouseenter', show);
+      listen(stat, 'mouseleave', function () { if (!pinned && document.activeElement !== stat) hideStatusPopover(stat); });
+      listen(stat, 'focus', show);
+      listen(stat, 'blur', function () { if (!pinned) hideStatusPopover(stat); });
+      listen(stat, 'click', function () { if (pinned) hide(); else { pinned = true; show(); } });
+      listen(document, 'pointerdown', function (event) { if (!stat.contains(event.target)) hide(); }, true);
+      listen(document, 'keydown', function (event) { if (event.key === 'Escape' && pinned) hide(); }, true);
+      listen(accountsPane, 'scroll', hide, true);
+      listen(window, 'resize', hide);
+    }
+
     function updateAccountSummary() {
       var count = accountsPane.querySelector('#wbs-acct-count');
       var total = accountsPane.querySelector('#wbs-acct-total');
@@ -21311,6 +21361,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-acct-stat span,.wbs-acct-stat strong{font-size:13px}',
     '.wbs-acct-stat span{color:var(--wb-icon-tertiary,#999);font-weight:500}',
     '.wbs-acct-stat strong{color:var(--wb-color-text-primary,#1f1f1f);font-weight:700;font-variant-numeric:tabular-nums}',
+    '#wbs-acct-total-stat{cursor:default;border-radius:6px}',
+    '#wbs-acct-total-stat:focus-visible{outline:2px solid var(--wb-accent-blue,var(--wb-button-primary-bg,#4c8dff));outline-offset:3px}',
+    '.wbs-credit-balance-list{display:flex;flex-direction:column;gap:5px;margin-top:2px}',
+    '.wbs-credit-balance-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;line-height:1.5;color:var(--wb-color-text-secondary,#5f6368)}',
+    '.wbs-credit-balance-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.wbs-credit-balance-row b{flex:0 0 auto;font-size:11px;font-weight:650;color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.wbs-credit-balance-row.is-current .wbs-credit-balance-name{color:var(--wb-color-text-primary,#1f1f1f);font-weight:600}',
+    '.wbs-credit-balance-row.is-muted b{color:var(--wb-icon-tertiary,#8a8f98);font-weight:500}',
+    '.wbs-credit-balance-total{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:6px;border-top:1px solid var(--wb-border-subtle,rgba(20,24,32,.1));font-size:11px;color:var(--wb-color-text-secondary,#5f6368)}',
+    '.wbs-credit-balance-total b{font-weight:650;color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums}',
     '.wbs-acct-stat-divider{width:1px;height:18px;background:var(--wb-border-subtle,#e8e8e8);flex-shrink:0}',
     '.wbs-acct-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}',
     '.wbs-acct-io{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:7px;background:var(--wb-bg-tertiary,#fafafa);color:var(--wb-color-text-secondary,#555);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;min-width:0;line-height:1.2}',
