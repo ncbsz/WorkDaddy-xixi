@@ -105,7 +105,9 @@ test('normalizes quota progress for the current account from used percent and st
       ],
     },
   };
-  const quotas = normalizeFreeQuotaProgress(payload, ['hy4.1-flash', 'deepseek-v4.1-flash', 'glm-5.3-flash']);
+  // 固定一个早于 reset_at 的时间点，避免真实时间越过 2027-01-02 的重置时刻后
+  // 触发自动重置分支，导致用例随时间失效。
+  const quotas = normalizeFreeQuotaProgress(payload, ['hy4.1-flash', 'deepseek-v4.1-flash', 'glm-5.3-flash'], 1798880000000);
   assert.deepEqual(Object.keys(quotas).sort(), ['deepseek-v4.1-flash', 'glm-5.3-flash', 'hy4.1-flash']);
   assert.equal(quotas['hy4.1-flash'].remainingPercent, 100);
   assert.equal(quotas['hy4.1-flash'].exhausted, false);
