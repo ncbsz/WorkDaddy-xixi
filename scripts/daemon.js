@@ -607,7 +607,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 // 1.6.4：同步个性化固定主账号为唯一来源（settings.primaryUid），主账号可在账号设置中更换。
 // 1.6.5：同步个性化纳入主账号长期记忆档案（memory/<uid>_memory.md），切换/更换主账号时同步并备份。
 const DAEMON_VERSION = '1.6.7';
-const DAEMON_BUILD_ID = 'release-1.6.7-xixi-harness-tip';
+const DAEMON_BUILD_ID = 'release-1.6.7-xixi-free-quota-accounts';
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
   // Public source metadata is shared; compatibility and installed tasks stay profile-specific.
@@ -11007,6 +11007,61 @@ async function freeModelQuotaSnapshot() {
   }
 }
 
+const FREE_QUOTA_ALL_TTL_MS = 15000;
+let freeQuotaAllCache = { key: '', at: 0, payload: null };
+let freeQuotaAllInflight = { key: '', promise: null };
+
+function accountTokenForQuota(uid) {
+  try {
+    const file = accountBackupFile(String(uid));
+    const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return wdCompatAuthToken(raw && raw.auth) || '';
+  } catch (_) { return ''; }
+}
+
+// 查询所有已备份账号在当前限时免费模型上的剩余额度。各账号使用自己的
+// 备份 token 并发调用官方 rate-limit/progress；过期/失败账号单独标注，
+// 不影响其余账号。
+async function freeModelQuotaAllAccounts() {
+  const models = listActiveFreeModels(PROFILE.dataRoot);
+  const ids = models.map((model) => model.id).filter(Boolean);
+  const accounts = listAccounts(DATA_DIR);
+  const key = ids.join(',') + '|' + accounts.map((a) => String(a.uid)).join(',');
+  const now = Date.now();
+  if (freeQuotaAllCache.key === key && freeQuotaAllCache.payload && now - freeQuotaAllCache.at < FREE_QUOTA_ALL_TTL_MS) {
+    return freeQuotaAllCache.payload;
+  }
+  if (freeQuotaAllInflight.key === key && freeQuotaAllInflight.promise) {
+    try { return await freeQuotaAllInflight.promise; } catch (_) { /* fall through */ }
+  }
+  const promise = (async () => {
+    const rows = await Promise.all(accounts.map(async (account) => {
+      const uid = String(account.uid || '');
+      const base = { uid, nickname: account.nickname || '', quotas: {} };
+      if (isAccountIdentityExpired(account) || account.authValid === false) return Object.assign(base, { state: 'expired' });
+      if (!ids.length) return Object.assign(base, { state: 'ok' });
+      const token = accountTokenForQuota(uid);
+      if (!token) return Object.assign(base, { state: 'expired' });
+      try {
+        const quotas = await fetchFreeQuotaProgress(token, ids, 4500);
+        return Object.assign(base, { state: 'ok', quotas });
+      } catch (error) {
+        log(`[free-models] 账号 ${uid.slice(0, 8)} 免费额度查询失败: ${error.message}`);
+        return Object.assign(base, { state: 'error' });
+      }
+    }));
+    return { models, accounts: rows };
+  })();
+  freeQuotaAllInflight = { key, promise };
+  try {
+    const payload = await promise;
+    freeQuotaAllCache = { key, at: Date.now(), payload };
+    return payload;
+  } finally {
+    if (freeQuotaAllInflight.promise === promise) freeQuotaAllInflight = { key: '', promise: null };
+  }
+}
+
 function currentGatewayAuthToken() {
   try {
     const resolution = resolveCurrentAuth();
@@ -12320,6 +12375,12 @@ function handleApi(req, res) {
 
   if (req.method === 'GET' && p === '/api/free-model-quota') {
     return freeModelQuotaSnapshot()
+      .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
+      .catch((error) => json(res, 200, { ok: false, error: error.message }));
+  }
+
+  if (req.method === 'GET' && p === '/api/free-model-quota/accounts') {
+    return freeModelQuotaAllAccounts()
       .then((payload) => json(res, 200, Object.assign({ ok: true }, payload)))
       .catch((error) => json(res, 200, { ok: false, error: error.message }));
   }
