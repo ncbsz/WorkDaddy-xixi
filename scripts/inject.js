@@ -3015,7 +3015,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '复制选中快捷短语': 'Copy selected quick phrases',
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
-    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '最近请求': 'Recent requests', '暂无请求': 'No requests yet', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '剩余积分': 'Credits left', '今日消耗': 'Used today', '免费通道': 'Free tier', '（当前）': ' (current)', '各账号剩余额度': 'Remaining quota by account', '查询失败': 'Query failed', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex、DeepSeek Harness 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code, Codex, and DeepSeek Harness.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex、DeepSeek Harness 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex, DeepSeek Harness, or other compatible clients. Resetting the key invalidates the old key immediately.',
+    '进行中的会话': 'active session(s)', '预计约需': 'Estimated time: ', '预计剩余': 'Estimated remaining', ' 秒': ' seconds', ' 分': ' minutes', '限时免费：': 'Free for a limited time: ', '切换前检查': 'Pre-switch check', '正在检查目标账号…': 'Checking the target account…', '确认切换': 'Confirm switch', '登录凭据': 'Login credentials', '已过期，需要重新登录': 'Expired; login required', '有效（有效期至 {time}）': 'Valid (expires {time})', '有效': 'Valid', '缓存暂无': 'No cached value', '当前无限制记录': 'No active limit records', '免费模型额度': 'Free model quota', '无可用免费限时模型': 'No free limited-time models available', '会话同步': 'Session sync', '同步全部会话': 'Sync all sessions', '标记 {n} 个会话、{w} 个工作区': '{n} marked sessions, {w} workspaces', '未标记会话': 'No marked sessions', '有正在等待的同步任务': 'A sync job is pending', '个性化': 'Personalization', '共享主账号': 'Shared primary account', '各账号独立': 'Independent per account', '分组（可选）': 'Group (optional)', '分组标签': 'Group tag', '分组标签不能超过 24 个字符': 'Group tag cannot exceed 24 characters', '已是当前账号': 'Already the current account', '同时包含个性化与本地设置（完整迁移）': 'Include personalization and local settings (full migration)', '剩余 {percent}%': '{percent}% left', '暂时用完': 'temporarily used up', '消耗积分中': 'using credits', '约 {n} 分钟后重置': 'resets in about {n} min', '约 {h} 小时后重置': 'resets in about {h} h', '约 {d} 天 {h} 小时后重置': 'resets in about {d} d {h} h', '本地模型 API': 'Local model API', '最近请求': 'Recent requests', '暂无请求': 'No requests yet', '管理': 'Manage', 'OpenAI 接口地址': 'OpenAI base URL', 'Anthropic 接口地址': 'Anthropic base URL', '复制地址': 'Copy URL', '复制 Key': 'Copy key', '显示': 'Show', '隐藏': 'Hide', '默认模型': 'Default model', '网关状态': 'Gateway status', '开启本地 API': 'Enable local API', '今日请求': 'Requests today', '累计请求': 'Total requests', '处理中': 'In progress', '剩余积分': 'Credits left', '今日消耗': 'Used today', '免费通道': 'Free tier', '（当前）': ' (current)', '各账号剩余额度': 'Remaining quota by account', '限时免费模型额度': 'Free limited-time model quota', '查询失败': 'Query failed', '重置 Key': 'Reset key', '确认重置': 'Confirm reset', '未开启': 'Off', '本地模型 API 已开启': 'Local model API enabled', '本地模型 API 已关闭': 'Local model API disabled', 'Key 已重置，请重新复制到客户端': 'Key reset. Copy the new key to your clients.', '把当前 WorkBuddy 账号的模型能力开放给本机 Claude Code、Codex、DeepSeek Harness 等工具。': 'Expose the current WorkBuddy account\'s models to local tools such as Claude Code, Codex, and DeepSeek Harness.', '仅本机（127.0.0.1）可访问；请求使用当前 WorkDaddy 账号的登录态与积分，切换账号后新请求自动跟随新账号，无需更换 Key。': 'Only reachable from this machine (127.0.0.1). Requests use the login state and credits of the current WorkDaddy account; after switching accounts, new requests follow the new account with the same key.', 'Anthropic 地址用于 Claude Code / CC Switch，OpenAI 地址用于 Codex、DeepSeek Harness 或其他兼容客户端；重置 Key 后旧 Key 立即失效。': 'Use the Anthropic URL for Claude Code / CC Switch and the OpenAI URL for Codex, DeepSeek Harness, or other compatible clients. Resetting the key invalidates the old key immediately.',
     '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '预计恢复：': 'Recovery estimate: ', '预计恢复：时间未知': 'Recovery estimate: unknown', '预计恢复': 'Recovery estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型限制': 'Model limit', '模型限制·': 'Model limit ·', '模型频率限制': 'Model rate limit', '频率限制': 'Frequency limit', '用量限制': 'Usage limit', '账号状态': 'Account status', '当前没有有效的模型限制记录': 'No active model limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前模型用量已达限制，已停止自动发送': 'This model has reached its usage limit; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
@@ -19152,8 +19152,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!quota || typeof quota !== 'object') return '';
       var parts = [];
       if (quota.creditUsing) parts.push(wbsTranslateString('消耗积分中', WBS_LANGUAGE));
-      else if (quota.exhausted) parts.push(wbsTranslateString('暂时用完', WBS_LANGUAGE));
-      else {
+      else if (quota.exhausted) {
+        parts.push(wbsTranslateString('剩余 {percent}%', WBS_LANGUAGE).replace('{percent}', '0'));
+        parts.push(wbsTranslateString('暂时用完', WBS_LANGUAGE));
+      } else {
         var remaining = Number(quota.remainingPercent);
         if (!isFinite(remaining)) return '';
         var percent = Math.max(0, Math.min(100, Math.round(remaining)));
@@ -19250,73 +19252,60 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       refreshFreeModelQuota(models);
     }
 
-    // 悬停某个限时免费模型时，展示每个账号在该模型上的剩余免费额度。
+    // 悬停（或点击固定）「限时免费」整条，一次性展示所有限时免费模型 ×
+    // 全部账号的剩余免费额度；用完/过期/查询失败的条目也照常列出，不隐藏。
     // 数据由 daemon 用各账号备份中的登录态并发查询官方额度接口
     // （/api/free-model-quota/accounts），只读，并按账号集合与模型集合缓存 15 秒。
     var freeQuotaAccountsState = { key: '', at: 0, accounts: null, loadingKey: '' };
-    var freeQuotaTipState = { anchor: null, modelId: '', pinned: false };
+    var freeQuotaTipState = { anchor: null, pinned: false };
 
     function hideFreeQuotaTip() {
       var anchor = freeQuotaTipState.anchor;
       freeQuotaTipState.anchor = null;
-      freeQuotaTipState.modelId = '';
       freeQuotaTipState.pinned = false;
       if (anchor) hideStatusPopover(anchor);
     }
 
-    function freeQuotaTipModel() {
-      var models = Array.isArray(state.freeModels) ? state.freeModels : [];
-      for (var i = 0; i < models.length; i++) {
-        if (models[i].id === freeQuotaTipState.modelId) return models[i];
-      }
-      return null;
+    function freeQuotaCell(row, loaded, modelId) {
+      if (!loaded) return { text: wbsTranslateString('查询中…', WBS_LANGUAGE), muted: true };
+      if (!row) return { text: wbsTranslateString('缓存暂无', WBS_LANGUAGE), muted: true };
+      if (row.state === 'expired') return { text: wbsTranslateString('登录身份过期', WBS_LANGUAGE), muted: true };
+      if (row.state === 'error') return { text: wbsTranslateString('查询失败', WBS_LANGUAGE), muted: true };
+      var quota = row.quotas && row.quotas[modelId];
+      return { text: freeQuotaSummaryText(quota) || '—', muted: !quota || quota.exhausted || quota.creditUsing };
     }
 
     function freeQuotaTipHtml() {
-      var model = freeQuotaTipModel();
-      if (!model) return '';
+      var models = Array.isArray(state.freeModels) ? state.freeModels : [];
       var accounts = Array.isArray(state.accounts) ? state.accounts : [];
+      if (!models.length || !accounts.length) return '';
       var currentUid = String(state.current && state.current.uid || '');
       var byUid = {};
       (freeQuotaAccountsState.accounts || []).forEach(function (row) { byUid[String(row.uid)] = row; });
       var loaded = Array.isArray(freeQuotaAccountsState.accounts);
-      var rows = accounts.map(function (a) {
-        var uid = String(a.uid);
-        var row = byUid[uid];
-        var isCurrent = currentUid && uid === currentUid;
-        var name = accountDisplayName(a, state.mask);
-        var text;
-        var muted = false;
-        if (!loaded) {
-          text = wbsTranslateString('查询中…', WBS_LANGUAGE);
-          muted = true;
-        } else if (!row) {
-          text = wbsTranslateString('缓存暂无', WBS_LANGUAGE);
-          muted = true;
-        } else if (row.state === 'expired') {
-          text = wbsTranslateString('登录身份过期', WBS_LANGUAGE);
-          muted = true;
-        } else if (row.state === 'error') {
-          text = wbsTranslateString('查询失败', WBS_LANGUAGE);
-          muted = true;
-        } else {
-          var quota = row.quotas && row.quotas[model.id];
-          text = freeQuotaSummaryText(quota) || '—';
-          if (quota && (quota.exhausted || quota.creditUsing)) muted = true;
-        }
-        return '<div class="wbs-quota-account-row' + (isCurrent ? ' is-current' : '') + (muted ? ' is-muted' : '') + '">' +
-          '<span class="wbs-quota-account-name">' + esc(name) + (isCurrent ? ' ' + esc(t('（当前）')) : '') + '</span>' +
-          '<b>' + esc(text) + '</b></div>';
+      var sections = models.map(function (model) {
+        var rows = accounts.map(function (a) {
+          var uid = String(a.uid);
+          var isCurrent = currentUid && uid === currentUid;
+          var cell = freeQuotaCell(byUid[uid], loaded, model.id);
+          return '<div class="wbs-quota-account-row' + (isCurrent ? ' is-current' : '') + (cell.muted ? ' is-muted' : '') + '">' +
+            '<span class="wbs-quota-account-name">' + esc(accountDisplayName(a, state.mask)) + (isCurrent ? ' ' + esc(t('（当前）')) : '') + '</span>' +
+            '<b>' + esc(cell.text) + '</b></div>';
+        }).join('');
+        return '<div class="wbs-quota-model"><div class="wbs-quota-model-name">' + esc(model.name) + '</div>' +
+          '<div class="wbs-quota-account-list">' + rows + '</div></div>';
       }).join('');
-      return '<div class="wbs-daily-popover-head"><strong>' + esc(model.name) + '</strong><span>' + esc(t('各账号剩余额度')) + '</span></div>' +
-        '<div class="wbs-quota-account-list">' + rows + '</div>';
+      return '<div class="wbs-daily-popover-head"><strong>' + esc(t('限时免费模型额度')) + '</strong><span>' + esc(t('账号数')) + ' ' + accounts.length + '</span></div>' +
+        '<div class="wbs-quota-matrix">' + sections + '</div>';
     }
 
     function renderFreeQuotaTip() {
       var tip = freeQuotaTipState;
-      if (!tip.anchor || !tip.modelId) return;
-      if (!tip.anchor.isConnected) { tip.anchor = null; tip.modelId = ''; return; }
-      showStatusPopover(tip.anchor, freeQuotaTipHtml(), 'credit', 'below');
+      if (!tip.anchor) return;
+      if (!tip.anchor.isConnected) { tip.anchor = null; return; }
+      var html = freeQuotaTipHtml();
+      if (!html) return;
+      showStatusPopover(tip.anchor, html, 'credit', 'below');
     }
 
     function refreshFreeQuotaAccounts() {
@@ -19342,54 +19331,33 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function setupFreeModelQuotaTip() {
       var box = accountsPane && accountsPane.querySelector('.wbs-free-models');
       if (!box) return;
-      function itemOf(target) {
-        var node = target && target.closest ? target.closest('.wbs-free-model') : null;
-        return node && box.contains(node) ? node : null;
-      }
-      function show(item) {
-        var id = String(item.getAttribute('data-model-id') || '');
-        if (!id) return;
-        freeQuotaTipState.anchor = item;
-        freeQuotaTipState.modelId = id;
+      function inside(target) { return !!(target && box.contains(target)); }
+      function show() {
+        if (!Array.isArray(state.freeModels) || !state.freeModels.length) return;
+        freeQuotaTipState.anchor = box;
         renderFreeQuotaTip();
         refreshFreeQuotaAccounts();
       }
-      listen(box, 'mouseover', function (event) {
-        var item = itemOf(event.target);
-        if (!item || item === freeQuotaTipState.anchor) return;
+      listen(box, 'mouseenter', function () {
         freeQuotaTipState.pinned = false;
-        show(item);
+        show();
       });
-      listen(box, 'mouseout', function (event) {
-        if (freeQuotaTipState.pinned) return;
-        var from = itemOf(event.target);
-        if (!from) return;
-        var to = itemOf(event.relatedTarget);
-        if (from === to) return;
-        hideFreeQuotaTip();
+      listen(box, 'mouseleave', function () {
+        if (!freeQuotaTipState.pinned) hideFreeQuotaTip();
       });
-      listen(box, 'focusin', function (event) {
-        var item = itemOf(event.target);
-        if (!item || item === freeQuotaTipState.anchor) return;
-        show(item);
-      });
+      listen(box, 'focusin', function () { show(); });
       listen(box, 'focusout', function (event) {
         if (freeQuotaTipState.pinned) return;
-        var from = itemOf(event.target);
-        if (!from) return;
-        if (itemOf(event.relatedTarget) === from) return;
-        hideFreeQuotaTip();
+        if (!inside(event.relatedTarget)) hideFreeQuotaTip();
       });
-      listen(box, 'click', function (event) {
-        var item = itemOf(event.target);
-        if (!item) return;
-        if (freeQuotaTipState.anchor === item && freeQuotaTipState.pinned) { hideFreeQuotaTip(); return; }
-        show(item);
+      listen(box, 'click', function () {
+        if (freeQuotaTipState.anchor === box && freeQuotaTipState.pinned) { hideFreeQuotaTip(); return; }
+        show();
         freeQuotaTipState.pinned = true;
       });
       listen(document, 'pointerdown', function (event) {
         if (!freeQuotaTipState.pinned) return;
-        if (!itemOf(event.target)) hideFreeQuotaTip();
+        if (!inside(event.target)) hideFreeQuotaTip();
       }, true);
       listen(document, 'keydown', function (event) {
         if (event.key === 'Escape' && freeQuotaTipState.anchor) hideFreeQuotaTip();
@@ -21493,6 +21461,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-quota-account-row b{flex:0 0 auto;font-size:11px;font-weight:650;color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums;white-space:nowrap}',
     '.wbs-quota-account-row.is-current .wbs-quota-account-name{color:var(--wb-color-text-primary,#1f1f1f);font-weight:600}',
     '.wbs-quota-account-row.is-muted b{color:var(--wb-icon-tertiary,#8a8f98);font-weight:500}',
+    '.wbs-quota-matrix{max-height:min(380px,calc(100vh - 120px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}',
+    '.wbs-quota-model+.wbs-quota-model{margin-top:9px;padding-top:8px;border-top:1px solid var(--wb-border-subtle,rgba(20,24,32,.1))}',
+    '.wbs-quota-model-name{font-size:12px;font-weight:700;margin-bottom:5px;color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-pane[data-pane="models"] > .wbs-gw-card{margin-bottom:8px;padding:10px 12px}',
     '.wbs-gw-row{display:flex;align-items:center;gap:8px;min-width:0}',
     '.wbs-gw-title{flex:none;font-size:13px;font-weight:600;color:var(--wb-color-text-primary,#1f1f1f)}',
